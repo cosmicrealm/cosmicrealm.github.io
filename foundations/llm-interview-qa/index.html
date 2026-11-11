@@ -1,5 +1,10 @@
+---
+layout: none
+permalink: /foundations/llm-interview-qa/
+title: "大模型算法岗常见面试题深度解析"
+---
 <!DOCTYPE html>
-<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="system">
+<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -46,6 +51,8 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -55,20 +62,14 @@
   <script defer src="/assets/vendor/mathjax/tex-mml-chtml.js" id="MathJax-script"></script>
   <script defer src="./static/js/data.js"></script>
   <script defer src="./static/js/index.js"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/folio-lecture.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/folio-lecture.js' | relative_url }}"></script>
 </head>
-<body class="has-shared-theme-shell">
-  <a class="skip-link" href="#main">Skip to content</a>
+<body class="folio-standalone folio-lecture has-shared-theme-shell">
   <div class="reading-progress" aria-hidden="true"><span id="readingProgressBar"></span></div>
-    <header class="site-header">
-    <a class="brand" href="/">Jinyang Zhang</a>
-    <nav class="module-nav" aria-label="Foundation module navigation">
-      <a href="/">返回主页</a>
-      <a href="/foundations/">返回 Foundations</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-    </nav>
-  </header>
+    {% include masthead.html detail='lecture' %}
 
-  <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>
+  <div class="folio-lecture-layout">
   <aside class="lecture-toc" id="lectureToc" aria-label="大模型算法岗常见面试题目录">
     <p>章节导航</p>
     <nav>
@@ -142,6 +143,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <button class="back-to-top" id="backToTop" type="button" aria-label="返回顶部">↑</button>
 

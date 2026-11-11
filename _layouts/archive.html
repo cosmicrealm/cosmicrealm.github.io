@@ -1,26 +1,27 @@
 ---
 layout: default
 ---
-
-{% if page.header.overlay_color or page.header.overlay_image or page.header.image %}
-  {% include page__hero.html %}
-{% endif %}
-
-{% if page.url != "/" and site.breadcrumbs %}
-  {% unless paginator %}
-    {% include breadcrumbs.html %}
-  {% endunless %}
-{% endif %}
-
-<main id="main" role="main" class="{% if page.blog_tag_filter %}blog-filter-layout{% elsif page.author_profile or layout.author_profile or page.sidebar %}{% else %}archive-layout--full{% endif %}">
-  {% if page.author_profile or layout.author_profile or page.sidebar or page.blog_tag_filter %}
-    {% include sidebar.html %}
-  {% endif %}
-
-  <div class="archive">
-    {% unless page.header.overlay_color or page.header.overlay_image %}
-      <h1 class="page__title">{{ page.title }}</h1>
-    {% endunless %}
+<main id="main" class="folio-index">
+  <div class="archive{% if page.blog_tag_filter %} blog-filter-layout{% endif %}">
+    <header class="folio-index-head">
+      <h1>{{ page.title }}</h1>
+      {% case page.url %}
+      {% when '/projects/' %}<p>{{ site.data.projects | size }} projects</p>
+      {% when '/publications/' %}<p>{{ site.publications | size }} publications</p>
+      {% when '/foundations/' %}<p>{{ site.data.foundations | size }} collections of interactive notes</p>
+      {% when '/writing/' %}<p>{{ site.posts | size }} articles</p>
+      {% endcase %}
+    </header>
+    {% if page.blog_tag_filter %}
+      <details class="folio-filter"><summary>Filter articles by tag</summary>{% include blog-filter.html %}</details>
+    {% elsif page.url == '/cv/' %}
+      <div class="folio-person">
+        <img src="{{ '/images/' | append: site.author.avatar | relative_url }}" alt="" width="64" height="64">
+        <div><h2>{{ site.author.name }}</h2><p>{{ site.author.location }} · {{ site.author.bio }}</p></div>
+      </div>
+    {% elsif page.author_profile or layout.author_profile or page.sidebar %}
+      {% include sidebar.html %}
+    {% endif %}
     {{ content }}
   </div>
 </main>

@@ -1,7 +1,7 @@
 ---
 layout: archive
 permalink: /writing/
-title: "Writing"
+title: "Blogs"
 author_profile: false
 blog_tag_filter: true
 ---
@@ -25,9 +25,7 @@ blog_tag_filter: true
         </div>
         <div class="blog-list__body">
           <a class="blog-list__title" href="{{ post.url | relative_url }}">{{ post.title }}</a>
-          {% if post.excerpt %}
-            <p>{{ post.excerpt | markdownify | strip_html | strip_newlines | truncate: 190 }}</p>
-          {% endif %}
+          {% include blog-summary.html entry=post %}
           {% if post.tags and post.tags.size > 0 %}
             <div class="blog-list__tags" aria-label="{{ post.title }} tags">
               {% for tag in post.tags limit:3 %}

@@ -1,29 +1,53 @@
-<div class="masthead">
-  <div class="masthead__inner-wrap">
-    <nav class="site-nav" aria-label="Primary navigation">
-      <a class="site-nav__brand" href="{{ '/' | relative_url }}">{{ site.title }}</a>
-      <button type="button" class="site-nav__toggle" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu">Menu</button>
-      <ul id="site-nav-menu" class="site-nav__menu" data-nav-menu hidden>
-        {% for link in site.data.navigation.main %}
-          <li>
-            <a href="{% if link.url contains 'http' %}{{ link.url }}{% else %}{{ link.url | relative_url }}{% endif %}">{{ link.title }}</a>
-          </li>
-        {% endfor %}
-        <li>
-          <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-        </li>
-      </ul>
-      <noscript>
-        <style>
-          #site-nav-menu {
-            display: flex !important;
-          }
-
-          .site-nav__toggle {
-            display: none !important;
-          }
-        </style>
-      </noscript>
-    </nav>
+{% assign path_root = page.url | split: '/' | slice: 1 | first %}
+{% assign section_url = '/' | append: path_root | append: '/' %}
+{% if page.url == '/' %}{% assign section_url = '/' %}{% endif %}
+{% if page.collection == 'posts' or path_root == 'posts' %}{% assign section_url = '/writing/' %}{% endif %}
+{% assign current_section = site.data.navigation.main | where: 'url', section_url | first %}
+{% assign nav_icons = 'house,layer-group,book-open,compass,pen-nib,file-lines' | split: ',' %}
+<a class="folio-skip" href="#{{ include.main_id | default: 'main' }}">{% if include.detail == 'lecture' %}跳到正文{% else %}Skip to content{% endif %}</a>
+<header class="folio-bar">
+  <div class="folio-bar__inner">
+    <div class="folio-crumb">
+      <button class="folio-menu" type="button" data-nav-toggle aria-expanded="false" aria-controls="folio-navigation"><i class="fas fa-bars" aria-hidden="true"></i> Menu</button>
+      <a href="{{ '/' | relative_url }}">{{ site.author.name }}</a>
+      <span aria-hidden="true">/</span>
+      {% if current_section and current_section.url != page.url %}
+        <a href="{{ current_section.url | relative_url }}">{{ current_section.title }}</a>
+        {% if include.detail %}<span aria-hidden="true">/</span><strong>{{ page.title | escape }}</strong>{% endif %}
+      {% else %}
+        <strong>{{ current_section.title | default: page.title }}</strong>
+      {% endif %}
+    </div>
+    <div class="folio-tools">
+      {% if include.detail == 'lecture' %}<button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>{% endif %}
+      <a href="mailto:{{ site.author.email }}"><i class="far fa-envelope" aria-hidden="true"></i> Email</a>
+      <button type="button" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i><span>Theme</span></button>
+    </div>
   </div>
-</div>
+</header>
+<aside id="folio-navigation" class="folio-rail" data-nav-menu hidden>
+  <a class="folio-brand" href="{{ '/' | relative_url }}">
+    <span class="folio-mark" aria-hidden="true">jz.</span>
+    <span><strong>{{ site.author.name }}</strong><small>Generative AI research</small></span>
+  </a>
+  <nav class="folio-nav" aria-label="Primary navigation">
+    {% for link in site.data.navigation.main %}
+      <a href="{{ link.url | relative_url }}"{% if link.url == section_url %} aria-current="{% if page.url == link.url %}page{% else %}location{% endif %}"{% endif %}>
+        <i class="fas fa-{{ nav_icons[forloop.index0] | default: 'angle-right' }}" aria-hidden="true"></i><span>{{ link.title }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+  <div class="folio-shortcuts">
+    <h2>Selected projects</h2>
+    {% assign picked = site.data.projects | where: 'homepage', true | sort: 'homepage_order' %}
+    {% for project in picked %}
+      {% assign shortcut = project.homepage_url | default: project.links.first.url %}
+      <a href="{% if shortcut contains '://' %}{{ shortcut }}{% else %}{{ shortcut | relative_url }}{% endif %}"><span class="folio-dot" aria-hidden="true"></span>{{ project.name }}<span class="folio-end" aria-hidden="true">↗</span></a>
+    {% endfor %}
+  </div>
+  <div class="folio-contact">
+    <span><i class="fas fa-location-dot" aria-hidden="true"></i>{{ site.author.location }}</span>
+    <a href="https://github.com/{{ site.author.github }}" rel="me"><i class="fab fa-github" aria-hidden="true"></i>GitHub<span aria-hidden="true">↗</span></a>
+  </div>
+</aside>
+<noscript><style>.folio-rail[hidden]{display:flex}.folio-menu{display:none}@media(max-width:63.99rem){.folio-rail[hidden]{position:static;width:auto;max-height:none}.folio-rail .folio-shortcuts,.folio-rail .folio-contact{display:none}.folio-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></noscript>

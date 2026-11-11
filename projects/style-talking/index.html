@@ -1,3 +1,8 @@
+---
+layout: none
+permalink: /projects/style-talking/
+title: "Style-Talking"
+---
 <!DOCTYPE html>
 <html lang="en" class="has-shared-theme">
 <head>
@@ -19,21 +24,17 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
 </head>
-<body>
-  <a class="project-home-link" href="https://cosmicrealm.github.io/" aria-label="Go to Jinyang Zhang homepage">
-    <span>Home</span>
-  </a>
-  <button type="button" class="theme-toggle theme-toggle--floating" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-
-  <main class="has-shared-theme-shell">
+<body class="folio-standalone folio-project-detail">
+  {% include masthead.html detail='project' %}
+  <main id="main" class="has-shared-theme-shell">
     <header class="site-header">
-      <a href="https://cosmicrealm.github.io/" aria-label="Jinyang Zhang home">Jinyang Zhang</a>
       <nav aria-label="Project navigation">
-        <a href="/projects/">Projects</a>
         <a href="#results">Results</a>
         <a href="#renderer-comparison">Renderer</a>
         <a href="#comparison">Comparison</a>

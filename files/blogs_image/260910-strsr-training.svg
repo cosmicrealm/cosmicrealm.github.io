@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="400" viewBox="0 0 1120 400" role="img" aria-labelledby="title desc">
+<title id="title">StrSR 两阶段训练与推理边界</title>
+<desc id="desc">前四万步使用 L1、LPIPS 和 GAN；后两万步加入 FDL。推理只保留双编码器、投影、单步 DiT 和 VAE 解码器。</desc>
+<rect width="1120" height="400" rx="20" fill="#f6f8fc"/>
+<g font-family="Arial, PingFang SC, sans-serif" fill="#172a42">
+<text x="38" y="48" font-size="27" font-weight="700">先适配任务，再约束频谱</text>
+<rect x="38" y="80" width="580" height="142" rx="14" fill="#e1ecfa"/>
+<rect x="638" y="80" width="444" height="142" rx="14" fill="#dff0e8"/>
+<text x="60" y="116" font-size="22" font-weight="700">Stage 1 · 0 → 40,000 steps</text>
+<text x="60" y="154" font-size="21">L1 + 3 × LPIPS + 0.1 × GAN</text>
+<text x="60" y="193" font-size="18">学习 LR → HR 映射与自然图像分布</text>
+<text x="660" y="116" font-size="22" font-weight="700">Stage 2 · 40,000 → 60,000</text>
+<text x="660" y="154" font-size="21">在原目标上 + 0.002 × FDL</text>
+<text x="660" y="193" font-size="18">继续微调，抑制周期性纹理</text>
+<path d="M38 248 H1082" stroke="#a8b7c8" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="38" y="287" font-size="21" font-weight="700">推理保留</text>
+<text x="180" y="287" font-size="21">VAE / VLM → Projection + DiT（NFE = 1）→ VAE Decoder</text>
+<text x="38" y="330" font-size="19">GAN 判别器、LPIPS 与 FDL 仅在训练时使用，不进入推理链路。</text>
+<text x="38" y="371" font-size="16" fill="#516781">依据论文 §4.1 与补充材料 §B 重绘；训练顺序示意。</text>
+</g></svg>

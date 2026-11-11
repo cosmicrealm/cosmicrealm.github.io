@@ -26,7 +26,7 @@ function createThemeController(options) {
     } catch (error) {
       value = null;
     }
-    inMemorySetting = value === "light" || value === "dark" ? value : "system";
+    inMemorySetting = value === "light" || value === "dark" ? value : "light";
     return inMemorySetting;
   }
 

@@ -1,3 +1,8 @@
+---
+layout: none
+permalink: /projects/iconface/
+title: "IConFace"
+---
 <!DOCTYPE html>
 <html lang="en" class="has-shared-theme">
 <head>
@@ -44,6 +49,8 @@
   <link rel="stylesheet" href="static/css/bulma.min.css">
   <link rel="stylesheet" href="static/css/index.css?v=20260810-v2">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -69,11 +76,10 @@
   }
   </script>
 </head>
-<body>
-  <a class="project-home-link" href="https://cosmicrealm.github.io/" aria-label="Go to Jinyang Zhang's homepage">← Home</a>
-  <button type="button" class="theme-toggle project-theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
+<body class="folio-standalone folio-project-detail">
   <button class="scroll-to-top" type="button" title="Scroll to top" aria-label="Scroll to top">↑</button>
 
+  {% include masthead.html detail='project' main_id='main-content' %}
   <main id="main-content" class="has-shared-theme-shell">
     <header class="publication-header">
       <div class="container is-max-desktop has-text-centered">

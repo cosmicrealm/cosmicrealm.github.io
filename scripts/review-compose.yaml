@@ -1,0 +1,14 @@
+services:
+  jekyll-site:
+    ports: !override
+      - "127.0.0.1:${PORTFOLIO_PREVIEW_PORT:-4011}:4000"
+    volumes: !override
+      - .:/usr/src/app:ro
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        cp Gemfile /tmp/Gemfile
+        export BUNDLE_GEMFILE=/tmp/Gemfile
+        jekyll build --safe --destination /tmp/portfolio-review --config _config.yml,scripts/review-config.yml
+        exec ruby scripts/serve_local_review.rb /tmp/portfolio-review

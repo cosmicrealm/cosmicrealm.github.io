@@ -1,0 +1,481 @@
+<article class="elite-read">
+  <header class="elite-hero">
+    <p class="elite-eyebrow">Mechanism And Evidence Deep Read</p>
+    <p>
+      这篇文章不把 ELITE 写成“又一个更强 talking-head 模型”的摘要，而是把它拆回一个更可审计的问题：为什么 3D data prior 负责把几何与可驱动性拉回稳定区，2D generative prior 负责把身份细节和覆盖度补回来，而两者的协作能在
+      <code>20 min</code> 级别个性化里真正成立。
+    </p>
+    <p class="elite-meta">
+      TL;DR：ELITE 的关键不是单独发明了更强渲染器，而是把 $F_{\phi}$ 的 learned initialization、$F_{\phi*}$ 的短时真实帧微调、以及由 enhancer 生成的 subject-specific supervision 串成一条闭环，让 Stage 2 把 2D 增强后的证据再蒸馏回 3D avatar 本体。
+    </p>
+  </header>
+
+  <nav class="elite-side-toc" aria-label="ELITE article table of contents">
+    <h2>目录</h2>
+    <a href="#opening">问题与结论</a>
+    <a href="#paper-card">论文卡片</a>
+    <a href="#prior-hypothesis">先验协作假设</a>
+    <a href="#mgpm">MGPM 机制</a>
+    <a href="#adaptation">两阶段适配</a>
+    <a href="#enhancer">Enhancer 角色</a>
+    <a href="#data-flow">数据流与状态</a>
+    <a href="#evidence">证据审计</a>
+    <a href="#fairness">公平性与边界</a>
+    <a href="#reproduction">复现路径</a>
+    <a href="#limits">局限与风险</a>
+    <a href="#summary">可复用判断框架</a>
+  </nav>
+
+  <div class="elite-main">
+    <section id="opening">
+      <h2>问题与结论</h2>
+      <p>
+        ELITE 讨论的不是“如何从大量多视角采集里离线训练一个头部 avatar”，而是更苛刻的单目视频个性化问题：给定一段普通 monocular source video，能否较快得到一个可驱动、身份稳定、视角泛化尚可的 Gaussian head avatar。这里最稀缺的资源不是算力，而是监督覆盖度。真实视频只看到有限表情和有限视角，直接用这些帧优化，通常会在几何、身份或细节中至少丢一个。
+      </p>
+      <p>
+        ELITE 的回答是把监督拆成两层。第一层是 3D data prior：先学一个从 canonical FLAME UV 表达直接落到 2D Gaussian 参数图的 initialization network，让个性化一开始就站在“可驱动、可渲染”的区域。第二层是 2D generative prior：在 test time 针对当前 subject 生成额外、但更像本人的 novel-view / novel-expression 监督，专门补原视频没覆盖到的姿态与表情。
+      </p>
+      <div class="elite-callout">
+        <strong>本文的核心判断</strong>：ELITE 的方法学价值不在“把 diffusion 用到了 avatar 里”，而在于它证明了 2D prior 与 3D prior 可以在不同责任边界上协作。3D prior 决定 avatar 有没有稳定结构与驱动接口，2D prior 决定缺失监督能否以高身份一致性的方式补回来。
+      </div>
+    </section>
+
+    <section id="paper-card">
+      <h2>论文卡片</h2>
+      <div class="elite-callout">
+        <p>
+          <strong>题目</strong>：ELITE: Efficient Gaussian Head Avatar from a Monocular Video via Learned Initialization and TEst-time Generative Adaptation
+        </p>
+        <p>
+          <strong>作者</strong>：Kim Youwang, Lee Hyoseok, Park Subin, Gerard Pons-Moll, Tae-Hyun Oh
+        </p>
+        <p>
+          <strong>版本边界</strong>：本文正文机制主要来自 arXiv v1（2026-01-15）的官方 HTML/PDF；项目页标注为 CVPR 2026，二者不应混写成同一证据层级。
+        </p>
+        <ul>
+          <li><a href="https://arxiv.org/abs/2601.10200">arXiv</a></li>
+          <li><a href="https://arxiv.org/html/2601.10200v1">arXiv HTML</a></li>
+          <li><a href="https://kim-youwang.github.io/elite">Project Page</a></li>
+          <li><a href="https://github.com/kaist-ami/ELITE">Official Code</a></li>
+          <li><a href="https://openaccess.thecvf.com/content/CVPR2026/papers/Youwang_ELITE_Efficient_Gaussian_Head_Avatar_from_a_Monocular_Video_via_CVPR_2026_paper.pdf">CVF Open Access Paper</a></li>
+        </ul>
+      </div>
+      <p>
+        这篇 paper 最值得深读的地方，是它把 personalization bottleneck 说得很具体：不是模型“不够大”，而是只靠少量真实帧进行 subject-specific adaptation 时，几何、身份与细节共享同一组稀缺监督。ELITE 通过 learned initialization 和 generative adaptation，把这三种责任拆开处理。
+      </p>
+    </section>
+
+    <section id="prior-hypothesis">
+      <h2>先验协作假设</h2>
+      <p>
+        论文把已有路线概括成四类：只做 test-time optimization 的方法，重 3D prior 的方法，重 2D generative prior 的方法，以及像 ELITE 这样同时调用两类先验的方法。这个分类并不是综述式罗列，而是在为“为何需要双先验”搭台。只靠 3D data prior，结构往往更稳，但细节和身份纹理可能不够锐；只靠 2D generative prior，则容易得到好看的图，却未必能稳定蒸馏回一个可驱动 3D avatar。
+      </p>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-approaches.png"
+          alt="ELITE paper comparison of test-time optimization, 3D prior, 2D prior, and the combined route"
+        >
+        <figcaption>
+          Figure 1 对比四条路线：test-time optimization、3D prior、2D prior、以及 ELITE 的联合路线。它支持“作者的方法定位”这件事，但并不能单独证明联合路线一定最优，真正的支持还要回到后文的消融和身份监督质量证据。
+        </figcaption>
+      </figure>
+      <p>
+        ELITE 的核心假设可以压成三句。第一，若把 FLAME canonical maps 直接映射为 Gaussian 参数图，就能明显缩短 per-subject personalization 的收敛路径。第二，若生成监督既覆盖 novel view / expression，又能保持 target identity，那么它比单纯重复使用少量真实帧更有价值。第三，这两类先验不是替代关系，而是互补关系：3D prior 提供结构着陆点，2D prior 提供密集身份证据。
+      </p>
+      <p>
+        这也是为什么后文的证据重点不应只看最终渲染 PSNR，而要看 Stage 2 的监督本身是否可信。否则“多训一轮”只是多一轮 hallucination。
+      </p>
+    </section>
+
+    <section id="mgpm">
+      <h2>MGPM 机制</h2>
+      <p>
+        ELITE 的 initialization 核心是 MGPM。它把 canonical FLAME UV texture map 和 geometry map 拼接为输入张量，形状是 <strong>H × W × 6</strong>，也就是 $[M_{tex}, M_{geo}]$ 的 $3+3$ 通道。输出则是与 UV 对齐的 2D Gaussian parameter map，形状是 <strong>H × W × 13</strong>，其中每个 texel 预测一组
+        <strong>3+3+4+2+1</strong> 通道：position offset、RGB、quaternion、scale、opacity。
+      </p>
+      <div class="elite-formula">
+        $$
+        [M_{tex}, M_{geo}] \in \mathbb{R}^{H \times W \times 6}
+        \xrightarrow{\text{MGPM}}
+        G_{uv} \in \mathbb{R}^{H \times W \times 13},
+        \quad
+        13 = 3 + 3 + 4 + 2 + 1
+        $$
+      </div>
+      <p>
+        结构上它是一个 FiLM-conditioned U-Net。纹理与几何先过分离卷积分支，因为二者统计量不同；几何分支在进入主干前先做 normalization。驱动侧则将 global rotation、jaw、eyes、neck、expression 等参数送入 MLP，再把聚合得到的 <strong>128-D driving embedding</strong> 通过 FiLM 调制 U-Net 特征。expression 维度在论文中明确给到 <strong>100-D</strong>，但包括 translation 在内的完整拼接维度总数 <strong>not specified</strong>。
+      </p>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-mgpm.png"
+          alt="ELITE MGPM architecture with UV maps, driving code, and Gaussian parameter outputs"
+        >
+        <figcaption>
+          Figure 2 给出 MGPM 的主干：canonical texture/geometry maps 进入 U-Net，driving code 通过 FiLM 注入，再预测 UV-aligned Gaussian 参数。它直接支持“为什么作者能把 avatar initialization 变成 dense prediction 问题”。
+        </figcaption>
+      </figure>
+      <p>
+        这种参数化有很强的工程含义。它把本来抽象的 avatar initialization 变成了一个对图像 backbone 友好的 per-texel 预测任务，因此自然享受卷积结构、局部一致性和 UV 对齐监督的好处。论文报告 MGPM 总参数量约为 <strong>36.2M</strong>，训练预算是 <strong>4 × RTX A6000 48GB</strong> 持续 <strong>2 days</strong>。在当前可直接核验的补充实验里，最宽的训练身份量级证据是 <strong>334 IDs</strong> 的设置，而最终完整训练子集与 batch size、绝对 LR、optimizer、seed 仍属于 <strong>not specified</strong>。
+      </p>
+      <p>
+        损失层面，论文明确给出重建项、LPIPS、depth distortion 与 normal consistency 的组合，但没有把每个权重和训练步数完整公开到可复现实验脚本粒度。也就是说，这里我们能确认“损失家族”和“模型形状”，却不能把具体超参数误写成已公开。
+      </p>
+    </section>
+
+    <section id="adaptation">
+      <h2>两阶段适配</h2>
+      <p>
+        ELITE 的 personalization 有三个关键状态：先由训练好的 prior 给出初值 $F_{\phi}$，再通过少量真实帧微调成 $F_{\phi*}$，最后引入 enhancer 生成的额外监督，把 avatar 推到最终状态 $F_{\phi★}$。这三步的角色不同，不能混成“一个 end-to-end block”。
+      </p>
+      <div class="elite-formula">
+        $$
+        F_{\phi}
+        \xrightarrow[\text{real frames}]{\text{Stage 1}}
+        F_{\phi*}
+        \xrightarrow[\text{enhanced supervision}]{\text{Stage 2}}
+        F_{\phi★}
+        $$
+      </div>
+      <p>
+        Stage 1 的职责是把通用 3D prior 拉向当前 subject。论文明确默认使用 $N_{real}=3$ 张真实帧做重建监督，这里的“少量帧”不是拍脑袋，而是作者刻意把真实监督维持在稀缺场景中，来验证 initialization 是否足够强。Stage 2 则不直接修改生成器本身，而是把从当前 avatar 渲染出的 degraded novel-view 图像，与 clean reference 一起送进 enhancer，生成更像目标人的额外监督，再把这批 2D 证据蒸馏回 3D avatar。
+      </p>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-adaptation.png"
+          alt="ELITE stage-2 generative adaptation using degraded renders, clean reference, and enhanced targets"
+        >
+        <figcaption>
+          Figure 6 展示 Stage 2 的核心机制：先从 $F_{\phi*}$ 渲染 degraded sample，再借助 reference 生成更 clean 的 supervision，最后继续更新 avatar。它支持“2D prior 如何服务于 3D avatar”，而不是单独输出一个好看的 2D 图像就结束。
+        </figcaption>
+      </figure>
+      <p>
+        这就是 ELITE 真正的技术主张：Stage 2 不是再加一个 post-filter，而是把 reference-conditioned 2D enhancement 变成 subject-specific supervision production line。生成模型只是中间教师，最终要变好的仍然是 3D avatar 本体。
+      </p>
+    </section>
+
+    <section id="enhancer">
+      <h2>Enhancer 角色</h2>
+      <p>
+        enhancer 的训练数据不是随便抓几张对。论文报告它使用 <strong>10,688</strong> 个 triplets：degraded target render、heterogeneous clean reference、aligned clean ground-truth target。实现路线明确指向 SD-Turbo/DIFIX 风格的单步扩散增强：冻结 VAE encoder，只对 decoder 做 LoRA fine-tuning，并用 $L1 + LPIPS + Gram$ 约束既保留身份，也保留局部纹理统计。
+      </p>
+      <p>
+        训练预算也很明确：<strong>1 × A6000</strong>，约 <strong>6 hours</strong>。但更细的 LoRA rank、decoder 插入层、batch size、noise schedule 以及 Stage 2 中生成监督的具体数量 $N_{gen}$，官方论文与当前 README 证据都没有给出，因此都应标记为 <strong>not specified</strong>。这不是细枝末节，因为这些量会直接影响生成监督的稳定性与身份一致性。
+      </p>
+      <div class="elite-callout" data-tone="warn">
+        <strong>机制上最容易被误读的点</strong>：ELITE 并不是“用 diffusion 直接生成最终动画”。diffusion 只负责在 personalization 期间为当前 subject 造出更好的监督；最终驱动时，avatar 仍由个性化后的 2DGS 本体渲染。官方还提到 enhancer 可选作最终渲染的后处理，这一可选分支速度约为 <strong>80 ms/image</strong>，但它与 Stage 2 的监督生成是两个不同作用域。
+      </div>
+    </section>
+
+    <section id="data-flow">
+      <h2>数据流与状态</h2>
+      <p>
+        如果把 ELITE 写成数据流，而不是模块列表，它的结构会更清楚：源视频先经过 tracking 产出 canonical UV maps 与 driving 参数，MGPM 预测初始 Gaussian map，Stage 1 用真实帧把它收缩到当前身份，Stage 2 再用生成监督补 coverage，最后只保留个性化后的 avatar 进行渲染。
+      </p>
+      <div class="elite-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>阶段</th>
+              <th>对象</th>
+              <th>Shape / Dim</th>
+              <th>语义</th>
+              <th>产生者</th>
+              <th>消费者</th>
+              <th>证据状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>输入</td>
+              <td>raw source video</td>
+              <td>video</td>
+              <td>单目个性化源视频</td>
+              <td>用户或 INSTA</td>
+              <td>tracking pipeline</td>
+              <td>official code</td>
+            </tr>
+            <tr>
+              <td>预处理</td>
+              <td><code>M_tex</code></td>
+              <td>H × W × 3</td>
+              <td>canonical UV texture map</td>
+              <td>tracking / FLAME fitting</td>
+              <td>MGPM</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>预处理</td>
+              <td><code>M_geo</code></td>
+              <td>H × W × 3</td>
+              <td>canonical UV geometry map</td>
+              <td>tracking / FLAME fitting</td>
+              <td>MGPM</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>驱动</td>
+              <td>driving vector</td>
+              <td>expression 100-D, aggregated 128-D, total not specified</td>
+              <td>姿态、眼睛、jaw、neck、expression 与 translation 条件</td>
+              <td>tracked motion parameters</td>
+              <td>driving encoder / FiLM</td>
+              <td>paper + not specified</td>
+            </tr>
+            <tr>
+              <td>初始化</td>
+              <td>2DGS map</td>
+              <td>H × W × 13</td>
+              <td>per-texel Gaussian parameters</td>
+              <td>MGPM / $F_{\phi}$</td>
+              <td>renderer + adaptation</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>Stage 1</td>
+              <td>real-frame loss</td>
+              <td>N_real = 3</td>
+              <td>少量真实重建监督</td>
+              <td>source frames</td>
+              <td>$F_{\phi*}$ optimization</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>Stage 2</td>
+              <td>degraded random render</td>
+              <td>image</td>
+              <td>来自当前 avatar 的随机视角/表情渲染</td>
+              <td>$F_{\phi*}$ renderer</td>
+              <td>enhancer</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>Stage 2</td>
+              <td>clean reference</td>
+              <td>image</td>
+              <td>身份锚点</td>
+              <td>source identity frame</td>
+              <td>enhancer</td>
+              <td>paper</td>
+            </tr>
+            <tr>
+              <td>Stage 2</td>
+              <td>enhanced supervision</td>
+              <td>N_gen not specified</td>
+              <td>subject-specific novel-view target</td>
+              <td>enhancer</td>
+              <td>$F_{\phi★}$ adaptation</td>
+              <td>not specified</td>
+            </tr>
+            <tr>
+              <td>输出</td>
+              <td>final prior</td>
+              <td>avatar state</td>
+              <td>最终可驱动 Gaussian head avatar</td>
+              <td>$F_{\phi★}$</td>
+              <td>render_videos.sh</td>
+              <td>paper + official code</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        这里最关键的认识是，ELITE 没有把 2D 和 3D prior 混成同一种能力。3D prior 的产品是结构化 avatar state，2D prior 的产品是更高质量的监督样本；Stage 2 的真正操作，是把后者蒸馏回前者。
+      </p>
+    </section>
+
+    <section id="evidence">
+      <h2>证据审计</h2>
+      <p>
+        论文给出的主表不能被简单压成“ELITE 全面领先”。更精确的说法是：它在最终重建质量和身份一致性上相当强，但并非每个指标都第一。尤其是 SSIM，最优值仍属于 SplattingAvatar。
+      </p>
+      <div class="elite-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Duration</th>
+              <th>PSNR</th>
+              <th>SSIM</th>
+              <th>LPIPS</th>
+              <th>CSIM</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>FlashAvatar</td>
+              <td>10 min</td>
+              <td>20.875</td>
+              <td>0.8338</td>
+              <td>0.1420</td>
+              <td>0.5823</td>
+            </tr>
+            <tr>
+              <td>SplattingAvatar</td>
+              <td>15 min</td>
+              <td>24.838</td>
+              <td>0.8831</td>
+              <td>0.0893</td>
+              <td>0.6406</td>
+            </tr>
+            <tr>
+              <td>CAP4D</td>
+              <td>400 min</td>
+              <td>19.478</td>
+              <td>0.8675</td>
+              <td>0.0992</td>
+              <td>0.7064</td>
+            </tr>
+            <tr>
+              <td>ELITE</td>
+              <td>20 min</td>
+              <td>25.220</td>
+              <td>0.8771</td>
+              <td>0.0732</td>
+              <td>0.7396</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        这张表支持的强结论是：ELITE 在 PSNR、LPIPS、CSIM 上领先，同时把 personalization 时间压到 <code>20 min</code>；但它并不是所有指标都最好，因为 SplattingAvatar 的 SSIM 是 <strong>0.8831</strong>，高于 ELITE 的 0.8771。这一点必须明写，否则就是过度概括。
+      </p>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-self-reenactment.png"
+          alt="ELITE self reenactment qualitative results under monocular supervision"
+        >
+        <figcaption>
+          Figure 8(a) 是 self reenactment 结果。它能说明 ELITE 在论文展示样本上的身份细节、表情与法线图具有较强一致性，但因为这些样本的 pose 变化有限，所以它不能独立证明极端姿态下的鲁棒性。
+        </figcaption>
+      </figure>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-cross-reenactment.png"
+          alt="ELITE cross reenactment qualitative comparison against baselines"
+        >
+        <figcaption>
+          Figure 8(b) 是 cross reenactment。它对“换驱动后 ELITE 是否仍保持身份”有展示价值，但没有 matched ground truth，因此只能作为定性证据，而不是严格的同协议 quantitative proof。
+        </figcaption>
+      </figure>
+      <figure class="elite-figure-wide">
+        <img
+          src="/files/blogs_image/260826-elite-gaussian-head-avatar-identity.png"
+          alt="ELITE generated supervision identity comparison against CAP4D"
+        >
+        <figcaption>
+          Figure 9 直接对应 Stage 2 的关键问题：生成监督像不像本人。它支持 ELITE 生成 supervision 的身份一致性明显高于 CAP4D，但这张图本身仍是可视化证据，需要和后面的 CSIM 数字一起读。
+        </figcaption>
+      </figure>
+      <p>
+        真正最能支撑 Stage 2 的，不是主表，而是生成监督本身的质量比较。CAP4D 的 synthetic supervision generation 约为 <strong>18 s/image</strong>，ELITE 为 <strong>0.3 s/image</strong>，这个 <code>60×</code> 只对应 supervision production，而不是整条个性化流水线都按同等比例提速。身份一致性指标更关键：CAP4D 生成监督的 CSIM 为 <strong>0.4144</strong>，而 ELITE 为 <strong>0.9793</strong>。这组数字说明作者不是单纯用更快的方式造图，而是在造“更像本人”的图。
+      </p>
+      <p>
+        另一张关键证据是 Table S1，对双先验互补性的支持相当直接：
+      </p>
+      <div class="elite-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Prior Setting</th>
+              <th>PSNR</th>
+              <th>SSIM</th>
+              <th>LPIPS</th>
+              <th>CSIM</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>neither</td>
+              <td>25.08</td>
+              <td>0.8701</td>
+              <td>0.0948</td>
+              <td>0.6918</td>
+            </tr>
+            <tr>
+              <td>2D-only</td>
+              <td>26.30</td>
+              <td>0.8759</td>
+              <td>0.0664</td>
+              <td>0.7237</td>
+            </tr>
+            <tr>
+              <td>3D-only</td>
+              <td>28.26</td>
+              <td>0.8843</td>
+              <td>0.0742</td>
+              <td>0.7129</td>
+            </tr>
+            <tr>
+              <td>both</td>
+              <td>28.68</td>
+              <td>0.8912</td>
+              <td>0.0585</td>
+              <td>0.7397</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        这个消融说明 appearance prior 和 geometry prior 的贡献方向不同。3D-only 在 PSNR / SSIM 上已经很强，意味着几何与视角一致性受益明显；2D-only 在 LPIPS / CSIM 上也有独立收益，说明它更直接服务于感知质量和身份细节。两者叠加后的 <code>both</code> 才是作者真正主张的协作点。
+      </p>
+    </section>
+
+    <section id="fairness">
+      <h2>公平性与边界</h2>
+      <p>
+        论文并没有给出一个完全无 caveat 的 benchmark。第一，self reenactment 所依赖的 INSTA 片段整体 pose variation 有限，因此它更像“中等难度驱动分布”下的效果展示。第二，cross reenactment 没有 matched GT，因此只能定性比较。第三，SynShot 在本文里只能做 visual-only 对照，因为其实现与模型处于<strong>未公开</strong>状态，作者无法给出同协议 quantitative comparison。
+      </p>
+      <p>
+        这三点共同决定了本文证据应如何解读：ELITE 的主张在单目个性化、身份一致性和较快 adaptation 这几个点上是有力的，但若把它直接外推成“任何姿态、任何驱动、任何 benchmark 全面压倒 baseline”，就超出了现有证据。
+      </p>
+      <div class="elite-callout" data-tone="warn">
+        <strong>公平写法</strong>：ELITE 不是“每项指标都排第一”，也不能把局部的 <code>60×</code> 监督生成速度改善扩写成整条流程同尺度提速。更准确的说法是，它把 CAP4D 的 supervision generation 从 <code>18 s/image</code> 压到 <code>0.3 s/image</code>，把 personalization duration 从 <code>400 min</code> 压到 <code>20 min</code>，并用更高的 CSIM 让 Stage 2 有了方法学上的正当性。
+      </div>
+    </section>
+
+    <section id="reproduction">
+      <h2>复现路径</h2>
+      <p>
+        从官方代码能核到的最低限度复现边界是明确的：环境测试于 <strong>Ubuntu 24.04</strong>、<strong>CUDA 11.8</strong>、<strong>RTX A6000 48GB</strong>；安装依赖包括 <code>pytorch3d</code>、基于 <code>diff-surfel-rasterization</code> 的自定义 surfel rasterizer，以及作为子模块安装的 <code>vhap</code>。这些是“能否跑起来”的先决条件，而不是论文中可忽略的工程细节。
+      </p>
+      <p>
+        数据与资产方面，README 明确要求用户自行注册并下载 FLAME 相关资源，再准备 INSTA 源视频与官方 checkpoints。这里最需要克制的表达是：官方仓库说明了 checkpoints 的放置路径，但我们在当前阅读范围内并没有把下载链接、可用性与版本一致性逐一核实到可执行状态，因此不能暗示“checkpoint 已经核验可直接下载”。
+      </p>
+      <p>
+        官方脚本入口也很清楚，最小 smoke path 应是：
+      </p>
+      <pre><code>bash scripts/process_source_video.sh {ID}
+bash scripts/personalize.sh {ID}
+bash scripts/render_videos.sh {ID} {MOTION_NAME}</code></pre>
+      <p>
+        其中 <code>process_source_video.sh</code> 负责预处理、face 3DMM tracking 与后续 NeRF/3DGS 格式导出；<code>personalize.sh</code> 执行 ELITE 的 test-time adaptation；<code>render_videos.sh</code> 以处理好的 motion sequence 渲染最终视频。README 当前只声明支持两种输入分辨率：<code>512x512</code> 与 <code>802x550</code>。若输入分辨率、tracking 稳定性或 FLAME 注册不匹配，复现很可能在个性化前就掉链子。
+      </p>
+      <p>
+        许可也要分开看。主仓库是 <strong>Apache-2.0</strong>，但 FLAME 资产、INSTA 数据和 <code>third_party</code> 组件各有各的许可边界。换句话说，“源码可复用”不等于“全部数据与模型资产都可自由再分发”。
+      </p>
+    </section>
+
+    <section id="limits">
+      <h2>局限与风险</h2>
+      <p>
+        论文明确承认 unusual lighting 与复杂 material 仍是薄弱环节。这并不意外，因为 MGPM 的 canonical UV 表达和 Stage 2 的 reference-conditioned enhancement 都偏向在“人脸主体统计稳定”时工作，遇到镜面高光、半透明材质或强环境色偏，就会把真实外观变化与身份细节纠缠在一起。
+      </p>
+      <p>
+        配饰问题尤其典型。论文特别提到 glasses 往往只会被烘焙进纹理，而没有真实 geometry 支撑。这意味着在 novel view 下，配饰的遮挡关系和法线结构未必正确。换句话说，ELITE 当前更像在做人脸与头部表面的 avatar，而不是完整物理一致的 accessory-aware scene model。
+      </p>
+      <p>
+        另一个限制来自数据分布。若 prior 训练数据对 pose、肤色、妆容、配饰或年龄段覆盖不足，双先验协作并不会自动修正这些偏差。生成式监督还能带来额外的 misuse 风险，例如身份挪用、fingerprinting 规避和 forensics 干扰。因此，作者把 fingerprinting / forensics 作为后续必要方向是合理的，而不是形式化免责声明。
+      </p>
+    </section>
+
+    <section id="summary">
+      <h2>可复用判断框架</h2>
+      <p>
+        读 ELITE 最值得带走的，不是“又一个 benchmark 表格”，而是一套可复用判断框架：当一个 avatar 系统同时声称自己又快又像时，先问它的 3D prior 负责什么、2D prior 负责什么，二者的证据是否在同一层级上闭环。若 2D prior 只是把图修得更漂亮，却没有蒸馏回 avatar 本体，那它只是后处理；若 3D prior 没法把 initialization 推进到足够好的结构区域，那再多生成监督也只是在坏底座上修图。
+      </p>
+      <p>
+        ELITE 的说服力恰好来自这两个问题都被回答了一部分。MGPM 用 <code>H × W × 6</code> 到 <code>H × W × 13</code> 的 UV-aligned dense prediction，把结构初始化问题做成了可训练的图像到图像映射；Enhancer 则用 <code>10,688</code> triplets 和更高的身份一致性，把 Stage 2 的监督变成了有证据可审的模块。它仍有不少 <strong>not specified</strong> 的工程细节和泛化边界，但“3D 打底、2D 补证据、再蒸馏回 3D”这条主线是成立的。
+      </p>
+    </section>
+  </div>
+</article>

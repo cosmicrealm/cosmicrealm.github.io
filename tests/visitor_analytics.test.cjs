@@ -107,9 +107,15 @@ test("maps relative visits from blue through green to orange", () => {
 test("collects production visits and renders a country heat map", async () => {
   const calls = [];
   const { component, countries, nodes } = createComponent();
+  let recorded = false;
   const fetchImpl = async (url, options = {}) => {
     calls.push({ options, url });
-    if (options.method === "POST") return new Response(null, { status: 202 });
+    if (options.method === "POST") {
+      await new Promise((resolve) => setImmediate(resolve));
+      recorded = true;
+      return new Response(null, { status: 202 });
+    }
+    assert.equal(recorded, true, "homepage should read the summary after recording the visit");
     return new Response(JSON.stringify(summary), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -179,6 +185,23 @@ test("does not pollute production statistics from localhost", async () => {
 
   await analytics.mount();
   assert.equal(calls.length, 0);
+});
+
+test("the local review reads public totals without recording a visit", async () => {
+  const { component, nodes } = createComponent();
+  component.dataset = { visitorSummaryPath: "/v1/summary" };
+  const calls = [];
+  const analytics = createVisitorAnalytics({
+    component,
+    window: createWindow({ location: { hostname: "127.0.0.1" } }),
+    fetchImpl: async (url, { method }) => {
+      calls.push([method, url]);
+      return Response.json(summary);
+    },
+  });
+  await analytics.mount();
+  assert.deepEqual(calls, [["GET", "/v1/summary"]]);
+  assert.equal(nodes.total.textContent, "12,846");
 });
 
 test("falls back to a recent cached public summary without showing zero", async () => {

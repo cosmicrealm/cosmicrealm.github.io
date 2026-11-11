@@ -7,69 +7,63 @@ excerpt: "Generative AI researcher focused on digital humans, image restoration,
 author_profile: false
 ---
 
-<section class="home-hero">
-  <p class="home-hero__eyebrow">Jinyang Zhang</p>
-  <h1>Generative AI researcher.</h1>
-  <p class="home-hero__lead">I focus on digital humans, image restoration, multimodal generation, and efficient model inference. I am currently seeking full-time research and engineering opportunities.</p>
-  <div class="hero-actions">
-    <a href="mailto:{{ site.author.email }}">Email</a>
-    <a href="https://github.com/{{ site.author.github }}" target="_blank" rel="noopener">GitHub</a>
-    <a href="{{ '/cv/' | relative_url }}">CV</a>
+<header class="folio-intro">
+  <p class="folio-role">Generative AI researcher</p>
+  <h1 id="folio-name">Jinyang <span>Zhang</span></h1>
+  <p class="folio-lead">I focus on digital humans, image restoration, multimodal generation, and efficient model inference.</p>
+  <div class="folio-actions">
+    <a href="{{ '/projects/' | relative_url }}">Explore projects <span aria-hidden="true">→</span></a>
+    <a href="{{ '/cv/' | relative_url }}">View CV <span aria-hidden="true">↗</span></a>
   </div>
-</section>
+</header>
 
-<section class="home-section">
-  <div class="section-heading section-heading--line">
-    <h2>Recent Project</h2>
-    <a class="section-heading__link" href="{{ '/projects/' | relative_url }}">All projects</a>
-  </div>
-  {% assign featured_home_projects = site.data.projects | where: "homepage", true | sort: "date" | reverse %}
-  <div class="home-card-grid">
-    {% for project in featured_home_projects limit:3 %}
-      {% include home-project-card.html project=project %}
-    {% endfor %}
-  </div>
-</section>
-
-<section class="home-section">
-  <div class="section-heading section-heading--line">
-    <h2>Recent Publications</h2>
-    <a class="section-heading__link" href="{{ '/publications/' | relative_url }}">All publications</a>
-  </div>
-  {% assign selected_publications = site.publications | sort: "date" | reverse %}
-  <div class="publication-grid">
-    {% for publication in selected_publications limit:3 %}
-      {% include publication-card.html publication=publication %}
-    {% endfor %}
-  </div>
-</section>
-
-<section class="home-section">
-  <div class="section-heading section-heading--line">
-    <h2>Foundations</h2>
-    <a class="section-heading__link" href="{{ '/foundations/' | relative_url }}">All foundations</a>
-  </div>
-  {% assign featured_foundations = site.data.foundations | where: "featured", true | sort: "date" | reverse %}
-  <div class="home-card-grid">
-    {% for foundation in featured_foundations limit:3 %}
-      {% include home-foundation-card.html foundation=foundation %}
-    {% endfor %}
-  </div>
-</section>
-
-<section class="home-section">
-  <div class="section-heading section-heading--line">
-    <h2>Recent Writing</h2>
-    <a class="section-heading__link" href="{{ '/writing/' | relative_url }}">All writing</a>
-  </div>
-  <ul class="compact-list compact-list--dated">
-    {% for post in site.posts limit:4 %}
-      <li>
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y.%m.%d" }}</time>
-        <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
+{% assign home_limit = 4 %}
+<section class="folio-section" aria-labelledby="folio-projects">
+  <div class="folio-heading"><h2 id="folio-projects">Projects</h2><a href="{{ '/projects/' | relative_url }}">Project index <span aria-hidden="true">→</span></a></div>
+  <ul class="folio-project-rows">
+    {% assign projects = site.data.projects | sort: 'date' | reverse %}
+    {% for project in projects limit:home_limit %}
+      {% assign target = project.homepage_url | default: project.links.first.url %}
+      {% capture href %}{% if target contains '://' %}{{ target }}{% else %}{{ target | relative_url }}{% endif %}{% endcapture %}
+      <li class="folio-project-row">
+        <a class="folio-row-thumb" href="{{ href }}" tabindex="-1" aria-label="{{ project.name }}"><img src="{{ project.teaser | relative_url }}" alt="{{ project.teaser_alt | default: project.name }}" loading="lazy"></a>
+        <div>
+          <h3><a href="{{ href }}">{{ project.name }} <span aria-hidden="true">↗</span></a></h3>
+          <p class="folio-project-lead">{{ project.highlight }}</p>
+          {% if project.demo.audio_url %}<details class="folio-audio"><summary>Listen to the demo</summary><audio controls preload="none" aria-label="{{ project.demo.title }}"><source src="{{ project.demo.audio_url }}" type="{{ project.demo.audio_type }}"></audio></details>{% endif %}
+        </div>
+        <div class="folio-row-meta"><span>{{ project.category }}</span><time datetime="{{ project.date | date: '%Y-%m-%d' }}">{{ project.display_date }}</time></div>
       </li>
     {% endfor %}
   </ul>
 </section>
 
+<section class="folio-section" aria-labelledby="folio-papers">
+  <div class="folio-heading"><h2 id="folio-papers">Publications</h2><a href="{{ '/publications/' | relative_url }}">All publications <span aria-hidden="true">→</span></a></div>
+  <ul class="folio-list">
+    {% assign papers = site.publications | sort: 'date' | reverse %}
+    {% for paper in papers limit:home_limit %}
+      <li><time datetime="{{ paper.date | date: '%Y-%m-%d' }}">{{ paper.date | date: '%Y' }}</time><div><h3><a href="{{ paper.url | relative_url }}">{{ paper.title }}</a></h3><small>{{ paper.venue }}</small></div></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="folio-section" aria-labelledby="folio-foundations">
+  <div class="folio-heading"><h2 id="folio-foundations">Foundations</h2><a href="{{ '/foundations/' | relative_url }}">All notes <span aria-hidden="true">→</span></a></div>
+  <ul class="folio-list">
+    {% assign notes = site.data.foundations | sort: 'date' | reverse %}
+    {% for note in notes limit:home_limit %}
+      <li><time datetime="{{ note.date | date: '%Y-%m-%d' }}">{{ note.date | date: '%Y.%m.%d' }}</time><div><h3 lang="zh"><a href="{{ note.url | relative_url }}">{{ note.name }}</a></h3><small>{{ note.category }}</small></div></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="folio-section" aria-labelledby="folio-blogs">
+  <div class="folio-heading"><h2 id="folio-blogs">Blogs</h2><a href="{{ '/writing/' | relative_url }}">All articles <span aria-hidden="true">→</span></a></div>
+  <ul class="folio-list">
+    {% for post in site.posts limit:home_limit %}
+      <li><time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%Y.%m.%d' }}</time><div><h3><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h3></div></li>
+    {% endfor %}
+  </ul>
+</section>
 {% include home-visitor-stats.html %}

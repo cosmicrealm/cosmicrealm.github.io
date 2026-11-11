@@ -126,7 +126,7 @@
         .join(", ");
       setText(
         "[data-visitor-accessible-summary]",
-        `${formatCount(summary.countriesReached)} countries reached.${topCountries ? ` Top regions: ${topCountries}.` : ""}`,
+        `${formatCount(summary.countriesReached)} countries and regions reached.${topCountries ? ` Top regions: ${topCountries}.` : ""}`,
       );
       setText(
         "[data-visitor-status]",
@@ -166,7 +166,8 @@
     async function loadSummary() {
       if (!component || !fetchImpl) return { source: "none" };
       try {
-        const response = await fetchImpl(`${endpoint}/v1/summary`, {
+        const url = component.dataset?.visitorSummaryPath || `${endpoint}/v1/summary`;
+        const response = await fetchImpl(url, {
           cache: "no-store",
           credentials: "omit",
           method: "GET",
@@ -190,8 +191,8 @@
     }
 
     async function mount() {
-      const results = await Promise.all([collect(), loadSummary()]);
-      return { collection: results[0], summary: results[1] };
+      const collection = await collect();
+      return { collection, summary: await loadSummary() };
     }
 
     return { collect, loadSummary, mount, renderSummary };

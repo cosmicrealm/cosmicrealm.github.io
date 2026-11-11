@@ -78,7 +78,7 @@ function assertCollectorsEmpty(collectors, label) {
 }
 
 async function waitForDocumentStable(page) {
-  await page.waitForLoadState("load");
+  await page.waitForLoadState("domcontentloaded");
   await page.evaluate(async () => {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
@@ -95,7 +95,14 @@ async function gotoReady(page, url, readySelector) {
 
 async function assertNoOverflow(page, width, height, label) {
   await page.setViewportSize({ width, height });
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.waitForFunction(
+    (expectedWidth) => (
+      document.documentElement.clientWidth === expectedWidth &&
+      document.documentElement.scrollWidth === expectedWidth
+    ),
+    width,
+    { timeout: 2000 }
+  ).catch(() => {});
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -141,47 +148,30 @@ async function assertHomepageResources(page) {
 async function assertHomepageEditorialRows(page) {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const sections = await page.evaluate(() => {
-    const referenceFontSize = getComputedStyle(document.querySelector(".compact-list a")).fontSize;
-    const selectors = {
-      "Recent Project": [".home-card--project", "h3"],
-      "Recent Publications": [".publication-card", ".publication-card__title"],
-      "Foundations": [".home-card--foundation", "h3"],
-    };
-    return Object.entries(selectors).map(([heading, [selector, titleSelector]]) => {
-      const title = [...document.querySelectorAll(".section-heading h2")]
-        .find((node) => node.textContent.trim() === heading);
-      const section = title?.closest(".home-section");
-      const items = [...(section?.querySelectorAll(selector) || [])];
+  const sections = await page.locator(".home-document > .folio-section").evaluateAll((sections) =>
+    sections.map((section) => {
+      const rows = Array.from(section.querySelectorAll(":scope > ul > li"));
       return {
-        heading,
-        count: items.length,
-        rows: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size,
-        widths: items.map((item) => item.getBoundingClientRect().width),
-        titleFontSizes: items.map((item) => getComputedStyle(item.querySelector(titleSelector)).fontSize),
-        referenceFontSize,
-        containerWidth: section?.getBoundingClientRect().width || 0,
+        name: section.querySelector("h2").textContent.trim(),
+        count: rows.length,
+        topPositions: new Set(rows.map((row) => row.getBoundingClientRect().top)).size,
+        fullWidth: rows.every((row) => row.clientWidth >= section.clientWidth * 0.95),
+        titleSizes: rows.map((row) => getComputedStyle(row.querySelector("h3")).fontSize),
       };
-    });
-  });
+    })
+  );
+  assert.deepEqual(sections.map((section) => section.name), ["Projects", "Publications", "Foundations", "Blogs"]);
+  const titleSize = sections[0].titleSizes[0];
   for (const section of sections) {
-    assert.equal(section.count, 3, `${section.heading} should keep its three recent items`);
-    assert.equal(section.rows, 3, `${section.heading} should render one item per row`);
-    assert.equal(
-      section.widths.every((width) => width >= section.containerWidth * 0.95),
-      true,
-      `${section.heading} rows should span the section width`
-    );
-    assert.equal(
-      section.titleFontSizes.every((fontSize) => fontSize === section.referenceFontSize),
-      true,
-      `${section.heading} titles should match Recent Writing font size`
-    );
+    assert.equal(section.count, 4, section.name);
+    assert.equal(section.topPositions, 4, section.name);
+    assert.ok(section.fullWidth, section.name);
+    assert.ok(section.titleSizes.every((size) => size === titleSize), section.name);
   }
 
   const voiceStudioAudio = await page.evaluate(() => {
-    const card = [...document.querySelectorAll(".home-card--project")]
-      .find((item) => item.querySelector("h3")?.textContent.trim() === "Voice Studio");
+    const card = [...document.querySelectorAll(".folio-project-row")]
+      .find((item) => item.querySelector("h3 a")?.textContent.includes("Voice Studio"));
     const audio = card?.querySelector("audio");
     return audio
       ? {
@@ -216,8 +206,7 @@ async function assertThemePersistence(browser, colorScheme) {
     await gotoReady(page, `${SITE_URL}/`, "[data-theme-toggle]");
     await assertReducedMotion(page);
     const initial = await page.evaluate(() => document.documentElement.getAttribute("data-theme") || "light");
-    if (colorScheme === "dark") assert.equal(initial, "dark");
-    if (colorScheme === "light") assert.equal(initial, "light");
+    assert.equal(initial, "light", `${colorScheme} operating-system preference must not override the light default`);
     await page.locator("[data-theme-toggle]").first().click();
     const explicit = await page.evaluate(() => document.documentElement.getAttribute("data-theme") || "light");
     assert.notEqual(explicit, initial, `${colorScheme} theme toggle did not change the resolved theme`);
@@ -242,116 +231,46 @@ async function assertThemePersistence(browser, colorScheme) {
   }
 }
 
-async function assertWritingAccentPalette(browser, colorScheme) {
+async function assertBlogFilter(browser, colorScheme) {
   const context = await createQaContext(browser, colorScheme);
   const page = await context.newPage();
   const collectors = bindCollectors(page);
   try {
-    await gotoReady(page, `${SITE_URL}/writing/`, "#main.blog-filter-layout");
-    const palette = await page.evaluate(() => {
-      const rootStyle = getComputedStyle(document.documentElement);
-      const mainStyle = getComputedStyle(document.querySelector("#main.blog-filter-layout"));
-      const activeFilterStyle = getComputedStyle(document.querySelector(".blog-filter__clear.is-active"));
-      const dateStyle = getComputedStyle(document.querySelector(".blog-list__date time"));
-      return {
-        rootAccent: rootStyle.getPropertyValue("--cr-accent").trim(),
-        accent: mainStyle.getPropertyValue("--cr-accent").trim(),
-        accentStrong: mainStyle.getPropertyValue("--cr-accent-strong").trim(),
-        accentSoft: mainStyle.getPropertyValue("--cr-accent-soft").trim(),
-        pageBackground: getComputedStyle(document.body).backgroundColor,
-        activeBackground: activeFilterStyle.backgroundColor,
-        activeColor: activeFilterStyle.color,
-        dateBackground: dateStyle.backgroundColor,
-      };
-    });
-    const expected = colorScheme === "dark"
-      ? {
-          rootAccent: "#f5f5f5",
-          accent: "#a8d5b8",
-          accentStrong: "#c8ead3",
-          accentSoft: "rgba(168, 213, 184, 0.14)",
-          pageBackground: "rgb(0, 0, 0)",
-          activeBackground: "rgb(200, 234, 211)",
-          activeColor: "rgb(0, 0, 0)",
-          dateBackground: "rgba(168, 213, 184, 0.14)",
-        }
-      : {
-          rootAccent: "#111111",
-          accent: "#5f8f72",
-          accentStrong: "#315d46",
-          accentSoft: "#eaf4ed",
-          pageBackground: "rgb(255, 255, 255)",
-          activeBackground: "rgb(49, 93, 70)",
-          activeColor: "rgb(255, 255, 255)",
-          dateBackground: "rgb(234, 244, 237)",
-        };
-    assert.deepEqual(palette, expected, `${colorScheme} Writing page should use its scoped green accent palette`);
-    assertCollectorsEmpty(collectors, `${colorScheme} Writing accent palette`);
+    await gotoReady(page, SITE_URL + "/writing/", ".blog-filter-layout");
+    await page.locator(".folio-filter > summary").click();
+    const tag = page.locator("[data-blog-filter-root] [data-blog-tag-filter=diffusion]");
+    await tag.click();
+    assert.equal(await tag.getAttribute("aria-pressed"), "true");
+    const visible = page.locator("[data-blog-item]:not([hidden])");
+    assert.ok(await visible.count() > 0);
+    assert.ok(await visible.count() < await page.locator("[data-blog-item]").count());
+    assert.equal(await visible.locator(".blog-list__body > p").count(), await visible.count());
+    assert.equal(new URL(page.url()).searchParams.get("tags"), "diffusion");
+    assertCollectorsEmpty(collectors, `${colorScheme} Blogs filter`);
   } finally {
     await context.close();
   }
 }
 
 async function captureHomepagePreview(browser, colorScheme, filename) {
-  const context = await browser.newContext({
-    colorScheme,
-    reducedMotion: "reduce",
-    viewport: { width: 1440, height: 960 },
-  });
+  const context = await createQaContext(browser, colorScheme);
   const page = await context.newPage();
   const collectors = bindCollectors(page);
   try {
-    await gotoReady(page, `${SITE_URL}/`, ".home-hero h1");
-    const palette = await page.evaluate(() => {
-      const rootStyle = getComputedStyle(document.documentElement);
-      const primaryAction = document.querySelector(".home-hero .hero-actions a:first-child");
-      const eyebrow = document.querySelector(".home-hero__eyebrow");
-      return {
-        theme: document.documentElement.getAttribute("data-theme") || "light",
-        background: getComputedStyle(document.body).backgroundColor,
-        accent: rootStyle.getPropertyValue("--cr-accent").trim(),
-        accentStrong: rootStyle.getPropertyValue("--cr-accent-strong").trim(),
-        warm: rootStyle.getPropertyValue("--cr-warm").trim(),
-        primaryBackground: getComputedStyle(primaryAction).backgroundColor,
-        primaryColor: getComputedStyle(primaryAction).color,
-        eyebrowColor: getComputedStyle(eyebrow).color,
-      };
-    });
-    assert.equal(palette.theme, colorScheme, `${colorScheme} preview resolved the wrong theme`);
-    assert.equal(
-      palette.background,
-      colorScheme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
-      `${colorScheme} homepage canvas is not pure ${colorScheme === "dark" ? "black" : "white"}`
-    );
-    const expectedPalette = colorScheme === "dark"
-      ? {
-          accent: "#f5f5f5",
-          accentStrong: "#ffffff",
-          warm: "#b5b5b5",
-          primaryBackground: "rgb(255, 255, 255)",
-          primaryColor: "rgb(0, 0, 0)",
-          eyebrowColor: "rgb(245, 245, 245)",
-        }
-      : {
-          accent: "#111111",
-          accentStrong: "#000000",
-          warm: "#555555",
-          primaryBackground: "rgb(0, 0, 0)",
-          primaryColor: "rgb(255, 255, 255)",
-          eyebrowColor: "rgb(17, 17, 17)",
-        };
-    assert.deepEqual(
-      {
-        accent: palette.accent,
-        accentStrong: palette.accentStrong,
-        warm: palette.warm,
-        primaryBackground: palette.primaryBackground,
-        primaryColor: palette.primaryColor,
-        eyebrowColor: palette.eyebrowColor,
-      },
-      expectedPalette,
-      `${colorScheme} homepage should use the monochrome accent treatment`
-    );
+    await gotoReady(page, SITE_URL + "/", ".folio-intro h1");
+    const palette = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      background: getComputedStyle(document.body).backgroundColor,
+      buttons: Array.from(document.querySelectorAll(".folio-actions > a"), (a) => {
+        const css = getComputedStyle(a);
+        return [a.pathname, css.backgroundColor, css.color, css.borderStyle, css.height];
+      }),
+    }));
+    assert.equal(palette.theme, colorScheme);
+    assert.equal(palette.background, colorScheme === "dark" ? "rgb(18, 26, 43)" : "rgb(248, 249, 252)");
+    assert.deepEqual(palette.buttons.map(([url]) => url), ["/projects/", "/cv/"]);
+    assert.deepEqual(palette.buttons[0].slice(1), palette.buttons[1].slice(1));
+    assert.equal(palette.buttons[0][3], "solid");
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, filename),
       fullPage: false,
@@ -364,7 +283,18 @@ async function captureHomepagePreview(browser, colorScheme, filename) {
 }
 
 function createQaContext(browser, colorScheme = "light", viewport = { width: 1440, height: 960 }) {
-  return browser.newContext({ colorScheme, reducedMotion: "reduce", viewport });
+  return browser.newContext({
+    colorScheme,
+    reducedMotion: "reduce",
+    viewport,
+    storageState: {
+      cookies: [],
+      origins: [{
+        origin: SITE_URL,
+        localStorage: [{ name: "theme", value: colorScheme }],
+      }],
+    },
+  });
 }
 
 async function main() {
@@ -373,8 +303,8 @@ async function main() {
   try {
     await assertThemePersistence(browser, "light");
     await assertThemePersistence(browser, "dark");
-    await assertWritingAccentPalette(browser, "light");
-    await assertWritingAccentPalette(browser, "dark");
+    await assertBlogFilter(browser, "light");
+    await assertBlogFilter(browser, "dark");
 
     const context = await createQaContext(browser);
     const homepage = await context.newPage();

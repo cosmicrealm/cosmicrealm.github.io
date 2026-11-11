@@ -315,16 +315,16 @@ def check_routes(site_dir: Path) -> list[str]:
     writing_path = REPO_ROOT / "_pages/writing.html"
     if writing_path.exists():
         writing_meta = front_matter(writing_path)
-        if writing_meta.get("title", "").strip("\"'") != "Writing":
-            failures.append("_pages/writing.html title must be Writing")
+        if writing_meta.get("title", "").strip("\"'") != "Blogs":
+            failures.append("_pages/writing.html title must be Blogs")
         if writing_meta.get("permalink", "").strip("\"'") != "/writing/":
             failures.append("_pages/writing.html permalink must be /writing/")
 
     navigation_path = REPO_ROOT / "_data/navigation.yml"
     if navigation_path.exists():
         navigation_text = read_text(navigation_path)
-        if re.search(r'title:\s*"Writing"\s*\n\s*url:\s*/writing/', navigation_text) is None:
-            failures.append("_data/navigation.yml must expose Writing at /writing/")
+        if re.search(r'title:\s*"Blogs"\s*\n\s*url:\s*/writing/', navigation_text) is None:
+            failures.append("_data/navigation.yml must expose Blogs at /writing/")
     else:
         failures.append("missing _data/navigation.yml")
 

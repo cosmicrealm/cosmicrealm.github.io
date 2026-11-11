@@ -1,0 +1,11 @@
+<section class="page__related folio-related" aria-labelledby="related-posts">
+  <h2 id="related-posts">{{ site.data.ui-text[site.locale].related_label | default: "You May Also Enjoy" | escape }}</h2>
+  <ul>
+    {% for entry in site.related_posts limit:4 %}
+      <li>
+        <h3><a href="{{ entry.url | relative_url }}">{{ entry.title | escape_once }}</a></h3>
+        {% include blog-summary.html entry=entry %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>

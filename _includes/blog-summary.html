@@ -1,0 +1,5 @@
+{%- assign entry = include.entry -%}
+{%- assign blurb = entry.summary | default: site.data.blog_summaries[entry.url] | default: entry.description | strip_html | strip -%}
+{%- if blurb != empty and blurb != entry.title -%}
+  <p>{{ blurb | escape_once }}</p>
+{%- endif -%}

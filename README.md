@@ -22,6 +22,12 @@ docker-compose up
 docker compose down
 ```
 
+要在 4011 端口检查发布版并读取 Global Reach 的实时统计，可运行下面的命令。此预览只读取公开汇总，访问记录由正式域名收集。
+
+```sh
+docker compose -p personal-site-review -f docker-compose.yaml -f scripts/review-compose.yaml up -d
+```
+
 ## Content Namespaces
 
 当前站点只维护以下内容空间与对应 canonical URL：

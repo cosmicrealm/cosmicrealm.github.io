@@ -1,7 +1,7 @@
-<!-- Generated from Natural Earth public-domain 1:110m country data. -->
+<!-- Natural Earth public-domain 1:110m outlines and 1:50m label points for smaller regions. -->
 <svg class="visitor-map" viewBox="0 0 960 480" role="img" aria-labelledby="visitor-map-title visitor-map-description">
   <title id="visitor-map-title">Global visitor distribution</title>
-  <desc id="visitor-map-description">Countries with recorded visits are highlighted.</desc>
+  <desc id="visitor-map-description">Countries and regions with recorded visits are highlighted. Dots mark small regions.</desc>
   <path data-country-code="AE" data-country-name="United Arab Emirates" d="M617.5 175.3L618.0 175.2L618.1 175.9L620.2 175.5L622.4 175.6L624.0 175.7L625.8 173.9L627.8 172.2L629.5 170.5L630.0 171.4L630.4 173.5L629.0 173.5L628.8 175.3L629.3 175.7L628.1 176.2L628.1 177.3L627.3 178.4L627.2 179.4L626.7 180.0L618.7 178.7L617.6 176.0L617.5 175.3Z" />
   <path data-country-code="AF" data-country-name="Afghanistan" d="M657.4 140.4L658.9 140.4L660.9 140.9L661.7 141.3L663.6 140.4L664.5 140.9L665.4 139.7L667.0 139.8L667.4 139.4L667.7 138.3L668.8 137.4L670.3 138.0L670.0 138.8L670.8 138.9L670.5 141.2L671.6 142.0L672.5 141.5L673.7 141.2L675.4 140.0L677.2 140.2L679.9 140.2L680.4 141.0L678.9 141.3L677.5 141.8L674.5 142.1L671.6 142.6L670.0 143.8L670.7 144.9L671.0 146.3L669.6 147.4L669.8 148.4L669.0 149.4L666.5 149.3L667.5 151.0L665.8 151.7L664.7 153.3L664.8 154.9L663.8 155.7L662.8 155.4L660.8 155.8L660.5 156.5L658.5 156.5L657.0 158.0L656.9 160.3L653.5 161.4L651.6 161.2L651.1 161.8L649.5 161.4L646.8 161.8L642.3 160.5L644.7 158.0L644.5 156.3L642.5 155.9L642.3 154.2L641.4 152.0L642.6 150.6L641.4 150.2L642.1 148.3L643.2 144.9L645.9 145.9L648.0 145.6L648.5 144.4L650.6 144.0L652.1 143.2L652.7 141.0L654.9 140.5L655.3 139.6L656.6 140.3L657.4 140.4Z" />
   <path data-country-code="AL" data-country-name="Albania" d="M536.1 131.1L536.0 131.8L535.1 132.2L535.0 133.0L533.7 134.3L533.3 134.1L533.2 133.6L531.7 132.7L531.5 131.4L531.7 129.6L532.1 128.7L531.7 128.3L531.7 128.3L531.5 127.5L532.6 126.2L532.8 126.7L533.5 126.4L534.1 127.1L534.7 127.4L534.9 128.4L534.9 128.4L534.6 129.3L534.9 130.4L536.1 131.1Z" />
@@ -177,4 +177,66 @@
   <path data-country-code="ZA" data-country-name="South Africa" d="M523.6 316.2L524.9 314.9L525.9 315.6L526.4 316.8L527.6 317.0L529.2 317.5L530.7 317.3L533.1 315.9L533.1 306.0L533.8 306.4L535.4 309.0L535.1 310.6L535.7 311.5L537.6 311.3L538.9 310.1L540.2 309.3L540.9 308.0L542.2 307.4L543.3 307.7L544.6 308.5L546.7 308.6L548.4 308.0L548.7 307.1L549.2 305.9L550.6 305.6L551.4 304.6L552.3 302.9L554.7 300.9L558.5 298.9L559.6 298.9L560.9 299.4L561.8 299.1L563.2 299.3L564.5 303.1L565.1 305.0L564.7 308.0L564.9 308.9L563.6 308.4L562.8 308.6L562.5 309.4L561.8 310.4L561.8 311.3L563.4 312.8L565.0 312.5L565.5 311.3L567.5 311.3L566.9 313.3L566.6 315.5L565.9 316.7L564.1 318.0L563.5 318.4L562.4 319.8L561.7 321.1L560.1 323.0L557.1 325.8L555.3 327.4L553.2 328.6L550.5 329.6L549.1 329.8L548.7 330.5L547.1 330.1L545.8 330.6L542.9 330.1L541.3 330.4L540.2 330.3L537.4 331.4L535.2 331.8L533.5 332.8L532.3 332.9L531.2 331.9L530.3 331.9L529.1 330.7L529.0 331.0L528.7 330.3L528.7 328.8L527.8 327.0L528.7 326.5L528.6 324.4L526.8 321.9L525.5 319.7L525.5 319.7L523.6 316.2ZM557.3 317.2L556.1 316.4L554.9 316.9L553.4 318.0L552.0 319.7L554.0 321.7L555.0 321.5L555.4 320.6L556.9 320.2L557.4 319.3L558.2 318.0L557.3 317.2Z" />
   <path data-country-code="ZM" data-country-name="Zambia" d="M562.0 262.2L563.1 262.9L564.2 263.4L565.8 263.8L567.4 264.6L568.6 265.8L569.3 268.1L568.8 268.8L568.3 271.0L568.8 273.2L568.0 274.1L567.2 276.6L568.6 277.3L560.5 279.5L560.7 281.4L558.7 281.7L557.2 282.8L556.9 283.7L555.9 283.9L553.6 286.1L552.1 287.8L551.2 287.9L550.4 287.6L547.4 287.3L546.9 287.1L546.9 286.9L545.8 286.3L544.1 286.1L541.9 286.7L540.2 285.1L538.4 282.9L538.5 274.4L544.0 274.4L543.8 273.5L544.2 272.5L543.7 271.3L544.0 270.0L543.8 269.1L544.7 269.2L544.8 270.0L546.1 270.0L547.8 270.2L548.7 271.4L550.8 271.8L552.4 271.0L553.0 272.4L555.1 272.7L556.1 273.9L557.2 275.3L559.2 275.4L559.0 272.5L558.2 273.0L556.4 271.9L555.7 271.4L556.0 268.8L556.5 265.6L555.9 264.4L556.6 262.7L557.3 262.4L560.9 262.0L562.0 262.2Z" />
   <path data-country-code="ZW" data-country-name="Zimbabwe" d="M563.2 299.3L561.8 299.1L560.9 299.4L559.6 298.9L558.5 298.9L556.8 297.7L554.7 297.3L553.9 295.6L553.9 294.7L552.8 294.4L549.8 291.4L548.9 289.9L548.4 289.4L547.4 287.3L550.4 287.6L551.2 287.9L552.1 287.8L553.6 286.1L555.9 283.9L556.9 283.7L557.2 282.8L558.7 281.7L560.7 281.4L560.9 282.3L563.1 282.3L564.4 282.9L564.9 283.5L566.2 283.7L567.6 284.6L567.6 287.9L567.1 289.8L567.0 291.8L567.4 292.6L567.1 294.1L566.7 294.4L566.0 296.3L563.2 299.3Z" />
+  <circle data-country-code="AD" data-country-name="Andorra" cx="484.1" cy="126.5" r="3.5" />
+  <circle data-country-code="AG" data-country-name="Antigua and Barbuda" cx="315.2" cy="193.7" r="3.5" />
+  <circle data-country-code="AI" data-country-name="Anguilla" cx="311.9" cy="191.4" r="3.5" />
+  <circle data-country-code="AS" data-country-name="American Samoa" cx="24.7" cy="278.2" r="3.5" />
+  <circle data-country-code="AW" data-country-name="Aruba" cx="293.4" cy="206.6" r="3.5" />
+  <circle data-country-code="AX" data-country-name="Aland" cx="533.0" cy="79.6" r="3.5" />
+  <circle data-country-code="BB" data-country-name="Barbados" cx="321.1" cy="204.9" r="3.5" />
+  <circle data-country-code="BH" data-country-name="Bahrain" cx="614.8" cy="170.5" r="3.5" />
+  <circle data-country-code="BL" data-country-name="Saint Barthelemy" cx="312.4" cy="192.3" r="3.5" />
+  <circle data-country-code="BM" data-country-name="Bermuda" cx="307.3" cy="153.9" r="3.5" />
+  <circle data-country-code="CK" data-country-name="Cook Islands" cx="53.9" cy="296.6" r="3.5" />
+  <circle data-country-code="CV" data-country-name="Cabo Verde" cx="417.0" cy="199.8" r="3.5" />
+  <circle data-country-code="CW" data-country-name="Curaçao" cx="296.2" cy="207.6" r="3.5" />
+  <circle data-country-code="DM" data-country-name="Dominica" cx="316.4" cy="198.8" r="3.5" />
+  <circle data-country-code="FM" data-country-name="Federated States of Micronesia" cx="902.0" cy="221.6" r="3.5" />
+  <circle data-country-code="FO" data-country-name="Faroe Islands" cx="461.2" cy="74.2" r="3.5" />
+  <circle data-country-code="GD" data-country-name="Grenada" cx="315.5" cy="207.7" r="3.5" />
+  <circle data-country-code="GG" data-country-name="Guernsey" cx="473.2" cy="108.1" r="3.5" />
+  <circle data-country-code="GS" data-country-name="South Georgia and the Islands" cx="397.2" cy="388.5" r="3.5" />
+  <circle data-country-code="GU" data-country-name="Guam" cx="865.9" cy="204.4" r="3.5" />
+  <circle data-country-code="HK" data-country-name="Hong Kong S.A.R." cx="784.3" cy="180.1" r="3.5" />
+  <circle data-country-code="HM" data-country-name="Heard Island and McDonald Islands" cx="676.0" cy="381.6" r="3.5" />
+  <circle data-country-code="IM" data-country-name="Isle of Man" cx="467.9" cy="95.4" r="3.5" />
+  <circle data-country-code="IO" data-country-name="British Indian Ocean Territory" cx="670.3" cy="256.5" r="3.5" />
+  <circle data-country-code="JE" data-country-name="Jersey" cx="474.4" cy="108.7" r="3.5" />
+  <circle data-country-code="KI" data-country-name="Kiribati" cx="60.3" cy="235.1" r="3.5" />
+  <circle data-country-code="KM" data-country-name="Comoros" cx="595.5" cy="271.3" r="3.5" />
+  <circle data-country-code="KN" data-country-name="Saint Kitts and Nevis" cx="312.6" cy="193.8" r="3.5" />
+  <circle data-country-code="KY" data-country-name="Cayman Islands" cx="263.4" cy="188.5" r="3.5" />
+  <circle data-country-code="LC" data-country-name="Saint Lucia" cx="317.4" cy="203.0" r="3.5" />
+  <circle data-country-code="LI" data-country-name="Liechtenstein" cx="505.5" cy="114.4" r="3.5" />
+  <circle data-country-code="MC" data-country-name="Monaco" cx="499.7" cy="123.4" r="3.5" />
+  <circle data-country-code="MF" data-country-name="Saint Martin" cx="311.9" cy="191.8" r="3.5" />
+  <circle data-country-code="MH" data-country-name="Marshall Islands" cx="936.5" cy="221.1" r="3.5" />
+  <circle data-country-code="MO" data-country-name="Macao S.A.R" cx="782.8" cy="181.0" r="3.5" />
+  <circle data-country-code="MP" data-country-name="Northern Mariana Islands" cx="868.6" cy="199.5" r="3.5" />
+  <circle data-country-code="MS" data-country-name="Montserrat" cx="314.2" cy="195.4" r="3.5" />
+  <circle data-country-code="MT" data-country-name="Malta" cx="518.5" cy="144.3" r="3.5" />
+  <circle data-country-code="MU" data-country-name="Mauritius" cx="633.5" cy="294.1" r="3.5" />
+  <circle data-country-code="MV" data-country-name="Maldives" cx="676.0" cy="228.9" r="3.5" />
+  <circle data-country-code="NF" data-country-name="Norfolk Island" cx="927.9" cy="317.4" r="3.5" />
+  <circle data-country-code="NR" data-country-name="Nauru" cx="925.2" cy="241.4" r="3.5" />
+  <circle data-country-code="NU" data-country-name="Niue" cx="27.0" cy="290.8" r="3.5" />
+  <circle data-country-code="PF" data-country-name="French Polynesia" cx="81.4" cy="287.0" r="3.5" />
+  <circle data-country-code="PM" data-country-name="Saint Pierre and Miquelon" cx="329.8" cy="114.6" r="3.5" />
+  <circle data-country-code="PN" data-country-name="Pitcairn Islands" cx="137.8" cy="305.0" r="3.5" />
+  <circle data-country-code="PW" data-country-name="Palau" cx="838.9" cy="220.0" r="3.5" />
+  <circle data-country-code="SC" data-country-name="Seychelles" cx="627.9" cy="252.5" r="3.5" />
+  <circle data-country-code="SG" data-country-name="Singapore" cx="756.8" cy="236.4" r="3.5" />
+  <circle data-country-code="SH" data-country-name="Saint Helena" cx="464.8" cy="282.5" r="3.5" />
+  <circle data-country-code="SM" data-country-name="San Marino" cx="513.2" cy="122.8" r="3.5" />
+  <circle data-country-code="ST" data-country-name="São Tomé and Principe" cx="498.7" cy="237.4" r="3.5" />
+  <circle data-country-code="SX" data-country-name="Sint Maarten" cx="311.8" cy="191.9" r="3.5" />
+  <circle data-country-code="TC" data-country-name="Turks and Caicos Islands" cx="288.7" cy="181.8" r="3.5" />
+  <circle data-country-code="TO" data-country-name="Tonga" cx="12.9" cy="296.6" r="3.5" />
+  <circle data-country-code="TV" data-country-name="Tuvalu" cx="957.9" cy="262.7" r="3.5" />
+  <circle data-country-code="VA" data-country-name="Vatican" cx="513.2" cy="128.3" r="3.5" />
+  <circle data-country-code="VC" data-country-name="Saint Vincent and the Grenadines" cx="316.4" cy="205.1" r="3.5" />
+  <circle data-country-code="VG" data-country-name="British Virgin Islands" cx="307.6" cy="190.9" r="3.5" />
+  <circle data-country-code="VI" data-country-name="United States Virgin Islands" cx="307.3" cy="192.7" r="3.5" />
+  <circle data-country-code="WF" data-country-name="Wallis and Futuna" cx="5.0" cy="278.1" r="3.5" />
+  <circle data-country-code="WS" data-country-name="Samoa" cx="20.2" cy="276.4" r="3.5" />
 </svg>

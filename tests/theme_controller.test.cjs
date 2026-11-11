@@ -28,6 +28,46 @@ const source = fs.readFileSync(controllerPath, "utf8");
 assert.doesNotMatch(source, /\bDOMContentLoaded\b/, "theme-controller.js must not register a DOMContentLoaded auto-mount");
 assert.doesNotMatch(source, /\bdata-theme-toggle\b/, "theme-controller.js must not discover or bind DOM theme toggles");
 
+const themeInitPath = path.resolve(__dirname, "../assets/js/theme-init.js");
+const themeInitSource = fs.readFileSync(themeInitPath, "utf8");
+
+function executeThemeInit({ storedTheme = null, systemDark = false, storageBlocked = false } = {}) {
+  const attrs = {};
+  const root = {
+    setAttribute(key, value) { attrs[key] = value; },
+  };
+  const localStorage = {
+    getItem() {
+      if (storageBlocked) throw new Error("storage read blocked");
+      return storedTheme;
+    },
+  };
+  vm.runInNewContext(themeInitSource, {
+    document: { documentElement: root },
+    localStorage,
+    window: {
+      matchMedia() { return { matches: systemDark }; },
+    },
+  }, { filename: themeInitPath });
+  return attrs;
+}
+
+assert.deepEqual(
+  executeThemeInit({ systemDark: true }),
+  { "data-theme": "light", "data-theme-setting": "light" },
+  "first visit must default to light even when the operating system prefers dark",
+);
+assert.deepEqual(
+  executeThemeInit({ storedTheme: "dark", systemDark: false }),
+  { "data-theme": "dark", "data-theme-setting": "dark" },
+  "an explicit saved dark preference must still win",
+);
+assert.deepEqual(
+  executeThemeInit({ systemDark: true, storageBlocked: true }),
+  { "data-theme": "light", "data-theme-setting": "light" },
+  "blocked storage must fall back to the light default",
+);
+
 const { createThemeController, resolveTheme } = controllerModule;
 
 assert.equal(resolveTheme("dark", false), "dark");
@@ -63,18 +103,19 @@ const controller = createThemeController({
 });
 
 controller.applyInitialTheme();
+assert.equal(root.attrs["data-theme"], "light");
+assert.equal(root.attrs["data-theme-setting"], "light");
+assert.equal(toggles[0].attrs["aria-pressed"], "false");
+assert.match(toggles[0].attrs["aria-label"], /Switch to dark mode/);
+assert.equal(toggles[1].attrs["aria-pressed"], "false");
+assert.match(toggles[1].attrs["aria-label"], /Switch to dark mode/);
+controller.toggleExplicitTheme();
+assert.equal(storage.get("theme"), "dark");
 assert.equal(root.attrs["data-theme"], "dark");
 assert.equal(toggles[0].attrs["aria-pressed"], "true");
 assert.match(toggles[0].attrs["aria-label"], /Switch to light mode/);
 assert.equal(toggles[1].attrs["aria-pressed"], "true");
 assert.match(toggles[1].attrs["aria-label"], /Switch to light mode/);
-controller.toggleExplicitTheme();
-assert.equal(storage.get("theme"), "light");
-assert.equal(root.attrs["data-theme"], "light");
-assert.equal(toggles[0].attrs["aria-pressed"], "false");
-assert.match(toggles[0].attrs["aria-label"], /Switch to dark mode/);
-assert.equal(toggles[1].attrs["aria-pressed"], "false");
-assert.match(toggles[1].attrs["aria-label"], /Switch to dark mode/);
 
 const unavailableRoot = {
   attrs: {},
@@ -95,9 +136,6 @@ const unavailableController = createThemeController({
 });
 
 unavailableController.applyInitialTheme();
-assert.equal(unavailableRoot.attrs["data-theme"], "dark");
-assert.equal(unavailableRoot.attrs["data-theme-setting"], "system");
-unavailableController.toggleExplicitTheme();
 assert.equal(unavailableRoot.attrs["data-theme"], "light");
 assert.equal(unavailableRoot.attrs["data-theme-setting"], "light");
 unavailableController.toggleExplicitTheme();
@@ -134,11 +172,11 @@ recoveredController.applyInitialTheme();
 recoveredController.toggleExplicitTheme();
 storageAvailable = true;
 recoveredController.applySystemChange();
-assert.equal(recoveredRoot.attrs["data-theme"], "light");
-assert.equal(recoveredRoot.attrs["data-theme-setting"], "light");
-recoveredController.toggleExplicitTheme();
-assert.equal(recoveredStorage.get("theme"), "dark");
 assert.equal(recoveredRoot.attrs["data-theme"], "dark");
+assert.equal(recoveredRoot.attrs["data-theme-setting"], "dark");
+recoveredController.toggleExplicitTheme();
+assert.equal(recoveredStorage.get("theme"), "light");
+assert.equal(recoveredRoot.attrs["data-theme"], "light");
 
 const sitePath = path.resolve(__dirname, "../assets/js/site.js");
 const siteSource = fs.readFileSync(sitePath, "utf8");

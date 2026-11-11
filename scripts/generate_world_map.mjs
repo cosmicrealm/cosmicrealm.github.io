@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SOURCE_URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson";
+const SOURCE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson";
 const WIDTH = 960;
 const HEIGHT = 480;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,32 +30,47 @@ function geometryPath(geometry) {
   return "";
 }
 
-const response = await fetch(SOURCE_URL);
-if (!response.ok) throw new Error(`Natural Earth download failed: ${response.status}`);
-const geojson = await response.json();
-const regions = geojson.features
-  .map((feature) => {
-    const code = String(feature.properties.ISO_A2_EH || feature.properties.ISO_A2 || "").toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return null;
-    const shape = geometryPath(feature.geometry);
-    if (!shape) return null;
-    const name = String(feature.properties.ADMIN || code)
-      .replaceAll("&", "&amp;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
-    return `  <path data-country-code="${code}" data-country-name="${name}" d="${shape}" />`;
-  })
-  .filter(Boolean)
-  .sort();
+async function featuresAt(scale) {
+  const response = await fetch(`${SOURCE}/ne_${scale}_admin_0_countries.geojson`);
+  if (!response.ok) throw new Error(`Natural Earth download failed: ${response.status}`);
+  return (await response.json()).features;
+}
 
-const svg = `<!-- Generated from Natural Earth public-domain 1:110m country data. -->
+function regionCode(properties) {
+  return [properties.ISO_A2_EH, properties.ISO_A2].find(code => /^[A-Z]{2}$/.test(code));
+}
+
+function attributes(code, name) {
+  const label = name.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return `data-country-code="${code}" data-country-name="${label}"`;
+}
+
+const [outlines, detailedRegions] = await Promise.all([featuresAt("110m"), featuresAt("50m")]);
+const regions = new Map();
+for (const { properties, geometry } of outlines) {
+  const code = regionCode(properties);
+  const shape = geometryPath(geometry);
+  if (code && shape) regions.set(code, `  <path ${attributes(code, properties.ADMIN)} d="${shape}" />`);
+}
+const markers = [];
+for (const { properties } of detailedRegions) {
+  const code = regionCode(properties);
+  if (!code || regions.has(code)) continue;
+  const point = [properties.LABEL_X, properties.LABEL_Y];
+  if (!point.every(Number.isFinite)) continue;
+  const [x, y] = project(point);
+  markers.push(`  <circle ${attributes(code, properties.ADMIN)} cx="${x}" cy="${y}" r="3.5" />`);
+}
+
+const svg = `<!-- Natural Earth public-domain 1:110m outlines and 1:50m label points for smaller regions. -->
 <svg class="visitor-map" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-labelledby="visitor-map-title visitor-map-description">
   <title id="visitor-map-title">Global visitor distribution</title>
-  <desc id="visitor-map-description">Countries with recorded visits are highlighted.</desc>
-${regions.join("\n")}
+  <desc id="visitor-map-description">Countries and regions with recorded visits are highlighted. Dots mark small regions.</desc>
+${[...regions.values()].sort().join("\n")}
+${markers.sort().join("\n")}
 </svg>
 `;
 
 await writeFile(path.join(root, "_includes", "world-map.svg"), svg, "utf8");
-console.log(`generated ${regions.length} country regions`);
+console.log(`generated ${regions.size} outlines and ${markers.length} location markers`);

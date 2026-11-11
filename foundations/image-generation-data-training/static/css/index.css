@@ -349,6 +349,7 @@ th {
 .ablation-box,
 .stack-card,
 .diagram-card,
+.technical-figure,
 .final-card,
 .budget-grid article,
 .recipe-grid article,
@@ -371,6 +372,7 @@ th {
 .expert-note,
 .ablation-box,
 .diagram-card,
+.technical-figure,
 .final-card {
   min-width: 0;
   padding: 1.25rem;
@@ -677,6 +679,32 @@ output {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+.technical-figure {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.technical-figure img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.technical-figure figcaption {
+  margin-top: 0.85rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.time-shift-figure {
+  border-left: 4px solid var(--flux);
 }
 
 .architecture-strip {

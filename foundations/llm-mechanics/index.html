@@ -1,5 +1,10 @@
+---
+layout: none
+permalink: /foundations/llm-mechanics/
+title: "LLM 核心机制交互讲义"
+---
 <!DOCTYPE html>
-<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="system">
+<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +25,8 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -34,23 +41,17 @@
     };
   </script>
   <script defer src="/assets/vendor/mathjax/tex-mml-chtml.js" id="MathJax-script"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/folio-lecture.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/folio-lecture.js' | relative_url }}"></script>
 </head>
-<body class="has-shared-theme-shell">
-  <a class="skip-link" href="#main">跳到正文</a>
+<body class="folio-standalone folio-lecture has-shared-theme-shell">
   <div class="reading-progress" aria-hidden="true"><span id="readingProgressBar"></span></div>
 
-  <header class="site-header">
-    <a class="brand" href="/">Jinyang Zhang</a>
-    <nav class="module-nav" aria-label="Foundations 页面导航">
-      <a href="/foundations/">Foundations</a>
-      <a href="#references">来源</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-    </nav>
-  </header>
+  {% include masthead.html detail='lecture' %}
 
-  <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>
+  <div class="folio-lecture-layout">
   <aside class="lecture-toc" id="lectureToc" aria-label="LLM 核心机制目录">
-    <div class="toc-heading"><span>LLM MECHANICS</span><small id="tocProgressText">0%</small></div>
+    <div class="toc-heading"><span>章节目录</span><small id="tocProgressText">0%</small></div>
     <nav>
       <a href="#overview"><span>00</span>学习路线</a>
       <a href="#tokens"><span>01</span>文本与 token</a>
@@ -682,6 +683,7 @@ while len(generated) &lt; max_tokens:
       <div class="final-check"><h3>真正理解，而不是只记住名词</h3><p>如果你能从一段文本开始，画出每一步的 shape；解释训练前缀与推理前缀的差异；写出 cache 显存公式；在同一 logits 上手算 temperature 和 top-p；最后说明 perplexity 为什么重要但不充分，那么这 12 个概念已经组成了一个可工作的心智模型。</p></div>
     </section>
   </main>
+  </div>
 
   <footer class="page-footer"><a href="/">返回主页</a><a href="/foundations/">返回 Foundations</a><a href="#overview">回到顶部</a></footer>
   <script src="./static/js/index.js" defer></script>

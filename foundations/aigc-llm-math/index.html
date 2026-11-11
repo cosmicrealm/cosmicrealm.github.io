@@ -1,5 +1,10 @@
+---
+layout: none
+permalink: /foundations/aigc-llm-math/
+title: "AIGC 与 LLM 数学基础"
+---
 <!DOCTYPE html>
-<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="system">
+<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -46,6 +51,8 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -53,20 +60,14 @@
     window.MathJax = { tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true }, options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] } };
   </script>
   <script defer src="/assets/vendor/mathjax/tex-mml-chtml.js" id="MathJax-script"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/folio-lecture.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/folio-lecture.js' | relative_url }}"></script>
 </head>
-<body class="has-shared-theme-shell">
-  <a class="skip-link" href="#main">Skip to content</a>
+<body class="folio-standalone folio-lecture has-shared-theme-shell">
   <div class="reading-progress" aria-hidden="true"><span id="readingProgressBar"></span></div>
-    <header class="site-header">
-    <a class="brand" href="/">Jinyang Zhang</a>
-    <nav class="module-nav" aria-label="Foundation module navigation">
-      <a href="/">返回主页</a>
-      <a href="/foundations/">返回 Foundations</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-    </nav>
-  </header>
+    {% include masthead.html detail='lecture' %}
 
-  <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>
+  <div class="folio-lecture-layout">
   <aside class="lecture-toc" id="lectureToc" aria-label="AIGC 与 LLM 数学基础目录">
     <p>概念模块导航</p>
     <nav>
@@ -665,6 +666,7 @@ P(y_w\succ y_l|x)=\sigma(r(x,y_w)-r(x,y_l)).
       </div>
     </section>
   </main>
+  </div>
 
   <footer class="page-footer">
     <a href="/">返回主页</a>

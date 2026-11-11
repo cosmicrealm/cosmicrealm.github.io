@@ -1,3 +1,8 @@
+---
+layout: none
+permalink: /foundations/image-generation-data-training/
+title: "图像生成技术"
+---
 <!DOCTYPE html>
 <html lang="zh-CN" class="has-shared-theme">
 <head>
@@ -19,6 +24,8 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -26,20 +33,14 @@
     window.MathJax = { tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true }, options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] } };
   </script>
   <script defer src="/assets/vendor/mathjax/tex-mml-chtml.js" id="MathJax-script"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/folio-lecture.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/folio-lecture.js' | relative_url }}"></script>
 </head>
-<body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<body class="folio-standalone folio-lecture">
   <div class="reading-progress" aria-hidden="true"><span id="readingProgressBar"></span></div>
-  <header class="site-header">
-    <a class="brand" href="/">Jinyang Zhang</a>
-    <nav class="module-nav" aria-label="Foundation module navigation">
-      <a href="/">返回主页</a>
-      <a href="/foundations/">返回 Foundations</a>
-          <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-    </nav>
-  </header>
+  {% include masthead.html detail='lecture' %}
 
-  <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>
+  <div class="folio-lecture-layout">
   <aside class="lecture-toc" id="lectureToc" aria-label="图像生成训练策略目录">
     <p>目录</p>
     <nav>
@@ -909,15 +910,31 @@ img = img + (t_next - t) * pred_target</code></pre>
         <div class="source-note">
           <h3>FLUX.2 KV cache 与 time shift</h3>
           <p>参考图在每个 denoising step 中基本不变，目标图 latent 会随时间更新。KV cache 路径会在第一步抽取 reference token 相关 cache，后续 step 复用它，只更新目标图 token 的去噪路径。它主要改善多参考编辑的 latency、throughput 和 VRAM-latency trade-off，不应写成质量提升机制。</p>
-          <p>flow matching / rectified flow 的采样 schedule 也和分辨率相关。FLUX.2 公开采样代码会根据 <code>image_seq_len</code> 计算经验 <code>mu</code>，再对 timestep schedule 做 SNR shift：</p>
+          <p>flow matching / rectified flow 的采样 schedule 也和分辨率相关。FLUX.2 公开采样代码会根据 <code>image_seq_len</code> 计算经验 <code>mu</code>，再把基础 timestep grid 映射成 shifted timesteps。这就是 dynamic sample shift：同一个 <code>num_inference_steps</code>，会因为输出分辨率和 token sequence length 不同而使用不同的有效时间网格。</p>
           <p class="equation">\( \text{shift}(t;\mu,\sigma)=\frac{e^\mu}{e^\mu + (1/t - 1)^\sigma} \)</p>
-          <p><code>mu</code> 来自 image token sequence length，而不是直接来自原始像素面积。这里应解释为 resolution-aware schedule，不要写成固定论文公式或唯一训练 schedule。</p>
+          <p><code>mu</code> 来自 image token sequence length，而不是直接来自原始像素面积。<code>mu</code> 越大，曲线越向上弯，同一个原始 timestep 会被映射到更高的有效 timestep；当 <code>mu=0</code> 且 <code>sigma=1</code> 时，退化为 <code>t'=t</code>。这里应解释为 resolution-aware schedule，不要写成固定论文公式或唯一训练 schedule。</p>
         </div>
         <div class="source-note">
           <h3>为什么不能只调采样参数？</h3>
           <p>4-step / 8-step 模型通常不是把 50-step 模型少跑几步，而是通过 step distillation 让 student 学会在更少时间点上逼近 teacher trajectory。no-CFG 模型也不是简单把 CFG scale 设成 0，而是通过 guidance distillation 或 reward post-training 把 prompt-following 行为内化进模型。</p>
           <p>所以采样参数要和训练 recipe 一起理解：Base 模型适合高步数、CFG、fine-tuning 和多样性；distilled 模型适合低延迟生产；KV cache 适合多参考条件复用；prompt rewriting 适合把用户输入变成更接近训练 caption 分布的条件。</p>
         </div>
+      </div>
+
+      <figure class="technical-figure time-shift-figure">
+        <img src="static/img/flux-time-shift.png" alt="FLUX time shift 公式与不同 mu 下的 shifted timestep 曲线" loading="lazy" decoding="async">
+        <figcaption>Dynamic sample shift 的核心不是改变模型权重，而是在采样器里按分辨率/token 数重排 timestep。图中 <code>mu</code> 增大时，shifted timestep 曲线整体上抬；端点仍固定在 0 和 1，因此它不会改变采样路径的起点和终点，只改变中间时间点的密度。</figcaption>
+      </figure>
+
+      <div class="judgement-card time-shift-explainer">
+        <h3>dynamic sample shift 的原理与动机</h3>
+        <div class="judgement-grid">
+          <div><strong>为什么要动态</strong><p>DiT 处理的是 latent token sequence，不是像素画布。1024 图、2K 图、多参考图对应的 <code>image_seq_len</code> 不同，attention 成本和去噪难度也不同。固定 timestep schedule 会把不同复杂度的样本当成同一种采样问题。</p></div>
+          <div><strong><code>mu</code> 控制什么</strong><p><code>mu</code> 是对 token length 的经验校正项。分辨率越高、有效 image tokens 越多，通常使用更大的 <code>mu</code>，把基础 timestep 映射到更偏向高 timestep 的区域。</p></div>
+          <div><strong>采样层面的收益</strong><p>它让相同步数下的采样时间网格更适配大图和复杂条件，减少高分辨率下细节恢复、结构起步和局部一致性都挤在少数后段 step 里的问题。</p></div>
+          <div><strong>边界</strong><p>sample shift 不是“无限分辨率支持”，也不是质量增强魔法。超大分辨率仍会受训练分布、位置编码外推、VAE 解码、attention 显存和参考图 token 数限制。</p></div>
+        </div>
+        <p class="schema-note">不同实现可能采用相反的时间方向命名；阅读源码时应先确认 <code>t</code> 或 <code>sigma</code> 的约定。这里要抓住的机制是单调映射：根据 token length 动态改变中间 timestep 的分布，而不是使用所有分辨率共享的等间隔 schedule。</p>
       </div>
 
       <div class="table-scroll wide">
@@ -1501,6 +1518,7 @@ image = vae.decode(latent)</code></pre>
       </div>
     </section>
   </main>
+  </div>
 
   <footer class="page-footer">
     <a href="/">返回主页</a>

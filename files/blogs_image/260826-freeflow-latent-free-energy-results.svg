@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" viewBox="0 0 1600 920" role="img" aria-labelledby="title desc">
+  <title id="title">FreeFlow ligand benchmark correlations and mean absolute errors</title>
+  <desc id="desc">A redrawn chart with Pearson and Spearman correlations for six ligand subsets and the paper-reported mean absolute error values.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#f2f0f8"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+      .title { font-size: 40px; font-weight: 760; fill: #1d2530; }
+      .subtitle { font-size: 20px; fill: #647080; }
+      .dataset { font-size: 21px; font-weight: 720; fill: #263444; }
+      .metric { font-size: 16px; font-weight: 680; fill: #ffffff; }
+      .axis { font-size: 16px; fill: #6d7784; }
+      .mae { font-size: 16px; fill: #4c5969; }
+      .callout-title { font-size: 22px; font-weight: 740; fill: #313846; }
+      .callout { font-size: 18px; fill: #596576; }
+      .note { font-size: 15px; fill: #6c7683; }
+    </style>
+  </defs>
+  <rect width="1600" height="920" rx="28" fill="url(#bg)"/>
+  <text x="82" y="73" class="sans title">Ligand subsets: ranking signal is strong on 4/6, but not universal</text>
+  <text x="82" y="112" class="sans subtitle">Pearson / Spearman correlations and MAE reported in the paper · solvent leg only</text>
+
+  <rect x="68" y="150" width="1080" height="680" rx="26" fill="#ffffff" opacity="0.96"/>
+  <line x1="315" y1="204" x2="1080" y2="204" stroke="#d7dde4"/>
+  <line x1="315" y1="204" x2="315" y2="782" stroke="#eef1f4"/>
+  <line x1="506.25" y1="204" x2="506.25" y2="782" stroke="#eef1f4"/>
+  <line x1="697.5" y1="204" x2="697.5" y2="782" stroke="#87919e" stroke-width="2"/>
+  <line x1="888.75" y1="204" x2="888.75" y2="782" stroke="#eef1f4"/>
+  <line x1="1080" y1="204" x2="1080" y2="782" stroke="#eef1f4"/>
+  <text x="315" y="190" text-anchor="middle" class="sans axis">−1.0</text>
+  <text x="506.25" y="190" text-anchor="middle" class="sans axis">−0.5</text>
+  <text x="697.5" y="190" text-anchor="middle" class="sans axis">0</text>
+  <text x="888.75" y="190" text-anchor="middle" class="sans axis">0.5</text>
+  <text x="1080" y="190" text-anchor="middle" class="sans axis">1.0</text>
+
+  <!-- BACE -->
+  <text x="101" y="268" class="sans dataset">BACE</text>
+  <rect x="697.5" y="237" width="313.65" height="26" rx="8" fill="#377d70"/>
+  <rect x="697.5" y="269" width="306" height="26" rx="8" fill="#7666b5"/>
+  <text x="1018" y="256" class="sans metric">.82</text><text x="1010" y="288" class="sans metric">.80</text>
+  <text x="101" y="297" class="sans mae">MAE 35.69 kJ/mol</text>
+
+  <!-- Galectin -->
+  <text x="101" y="358" class="sans dataset">Galectin</text>
+  <rect x="697.5" y="327" width="306" height="26" rx="8" fill="#377d70"/>
+  <rect x="697.5" y="359" width="313.65" height="26" rx="8" fill="#7666b5"/>
+  <text x="1010" y="346" class="sans metric">.80</text><text x="1018" y="378" class="sans metric">.82</text>
+  <text x="101" y="387" class="sans mae">MAE 24.03 kJ/mol</text>
+
+  <!-- CMET -->
+  <text x="101" y="448" class="sans dataset">CMET</text>
+  <rect x="697.5" y="417" width="355.73" height="26" rx="8" fill="#377d70"/>
+  <rect x="697.5" y="449" width="355.73" height="26" rx="8" fill="#7666b5"/>
+  <text x="1060" y="436" class="sans metric">.93</text><text x="1060" y="468" class="sans metric">.93</text>
+  <text x="101" y="477" class="sans mae">MAE 110.78 kJ/mol</text>
+
+  <!-- P38 -->
+  <text x="101" y="538" class="sans dataset">P38</text>
+  <rect x="697.5" y="507" width="328.95" height="26" rx="8" fill="#377d70"/>
+  <rect x="697.5" y="539" width="363.38" height="26" rx="8" fill="#7666b5"/>
+  <text x="1033" y="526" class="sans metric">.86</text><text x="1067" y="558" class="sans metric">.95</text>
+  <text x="101" y="567" class="sans mae">MAE 30.51 kJ/mol</text>
+
+  <!-- BACE Hunt -->
+  <text x="101" y="628" class="sans dataset">BACE Hunt</text>
+  <rect x="437.4" y="597" width="260.1" height="26" rx="8" fill="#c26462"/>
+  <rect x="506.25" y="629" width="191.25" height="26" rx="8" fill="#a85c86"/>
+  <text x="448" y="616" class="sans metric">−.68</text><text x="517" y="648" class="sans metric">−.50</text>
+  <text x="101" y="657" class="sans mae">MAE 107.36 kJ/mol</text>
+
+  <!-- BACE P2 -->
+  <text x="101" y="718" class="sans dataset">BACE P2</text>
+  <rect x="697.5" y="687" width="99.45" height="26" rx="8" fill="#377d70"/>
+  <rect x="697.5" y="719" width="53.55" height="26" rx="8" fill="#7666b5"/>
+  <text x="804" y="706" class="sans metric">.26</text><text x="758" y="738" class="sans metric">.14</text>
+  <text x="101" y="747" class="sans mae">MAE 25.87 kJ/mol</text>
+
+  <rect x="1180" y="173" width="348" height="657" rx="26" fill="#ffffff" opacity="0.96"/>
+  <circle cx="1220" cy="225" r="10" fill="#377d70"/><text x="1243" y="232" class="sans callout">Pearson</text>
+  <circle cx="1220" cy="265" r="10" fill="#7666b5"/><text x="1243" y="272" class="sans callout">Spearman</text>
+
+  <rect x="1204" y="319" width="300" height="153" rx="18" fill="#e8f2ef"/>
+  <text x="1227" y="356" class="sans callout-title">Promising signal</text>
+  <text x="1227" y="391" class="sans callout">BACE, Galectin, CMET, P38</text>
+  <text x="1227" y="424" class="sans callout">show ≥ .80 correlation.</text>
+  <text x="1227" y="452" class="sans note">Useful for relative ranking.</text>
+
+  <rect x="1204" y="496" width="300" height="166" rx="18" fill="#f8eaea"/>
+  <text x="1227" y="534" class="sans callout-title">Failure cases matter</text>
+  <text x="1227" y="569" class="sans callout">BACE Hunt is negative;</text>
+  <text x="1227" y="601" class="sans callout">BACE P2 is weak.</text>
+  <text x="1227" y="635" class="sans note">Not a universal ranking model.</text>
+
+  <rect x="1204" y="686" width="300" height="107" rx="18" fill="#f3eff9"/>
+  <text x="1227" y="723" class="sans callout-title">Calibration remains poor</text>
+  <text x="1227" y="756" class="sans note">Large MAE despite high correlation.</text>
+  <text x="82" y="876" class="sans note">Redrawn from the values reported in FreeFlow Figure 3. The paper uses implicit-solvent endpoint simulations; reference values come from explicit-solvent alchemical FEP.</text>
+</svg>

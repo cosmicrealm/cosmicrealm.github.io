@@ -444,7 +444,7 @@ body {
   overflow: visible;
 }
 
-.visitor-map path {
+.visitor-map [data-country-code] {
   fill: var(--cr-panel-bg);
   stroke: var(--cr-border-strong);
   stroke-width: 0.55;
@@ -452,7 +452,11 @@ body {
   transition: fill 180ms ease, fill-opacity 180ms ease;
 }
 
-.visitor-map path.is-visited {
+.visitor-map circle:not(.is-visited) {
+  display: none;
+}
+
+.visitor-map .is-visited {
   fill: hsl(var(--visitor-hue, 210), var(--visitor-map-saturation), var(--visitor-map-lightness));
   fill-opacity: 1;
 }

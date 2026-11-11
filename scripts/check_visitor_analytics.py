@@ -34,9 +34,9 @@ config = read("_config.yml")
 styles = read("_sass/layout/_home.scss")
 theme_tokens = read("assets/css/theme-tokens.css")
 
-writing_position = home.index("Recent Writing")
+writing_position = home.index('id="folio-blogs"')
 visitor_position = home.index("{% include home-visitor-stats.html %}")
-require(visitor_position > writing_position, "Global Reach must render after Recent Writing")
+require(visitor_position > writing_position, "Global Reach must render after Blogs")
 require("Global Reach" in visitor_component, "homepage is missing the Global Reach heading")
 require("data-visitor-map-legend" in visitor_component, "visitor map is missing its color scale legend")
 for attribute in [
@@ -72,6 +72,7 @@ require("hsl(var(--visitor-hue" in styles, "visited countries must use the volum
 world_map = read("_includes/world-map.svg")
 country_codes = set(re.findall(r'data-country-code="([A-Z]{2})"', world_map))
 require(len(country_codes) >= 160, "world map must expose at least 160 country regions")
+require({"HK", "SG"} <= country_codes, "world map is missing reported regions too small for the base outlines")
 
 worker_source = read("services/visitor-analytics/src/index.mjs")
 schema = read("services/visitor-analytics/migrations/0001_initial.sql")

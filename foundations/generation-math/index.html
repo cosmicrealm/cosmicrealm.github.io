@@ -1,5 +1,10 @@
+---
+layout: none
+permalink: /foundations/generation-math/
+title: "生成模型原理介绍"
+---
 <!DOCTYPE html>
-<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="system">
+<html lang="zh-CN" class="has-shared-theme" data-theme="light" data-theme-setting="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +25,8 @@
   <link rel="stylesheet" href="/assets/css/theme-tokens.css">
   <link rel="stylesheet" href="./static/css/index.css">
   <link rel="stylesheet" href="/assets/css/content-theme-bridge.css">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-navigation.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/folio-reading.css' | relative_url }}">
   <script src="/assets/js/theme-controller.js" defer></script>
   <script src="/assets/js/visitor-analytics.js" defer></script>
   <script src="/assets/js/site.js" defer></script>
@@ -29,19 +36,13 @@
     window.MathJax = { tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true }, options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'] } };
   </script>
   <script defer src="/assets/vendor/mathjax/tex-mml-chtml.js" id="MathJax-script"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/folio-lecture.css' | relative_url }}">
+  <script defer src="{{ '/assets/js/folio-lecture.js' | relative_url }}"></script>
 </head>
-<body class="has-shared-theme-shell">
-  <a class="skip-link" href="#main">Skip to content</a>
+<body class="folio-standalone folio-lecture has-shared-theme-shell">
   <div class="reading-progress" aria-hidden="true"><span id="readingProgressBar"></span></div>
-    <header class="site-header">
-    <a class="brand" href="/">Jinyang Zhang</a>
-    <nav class="module-nav" aria-label="Foundation module navigation">
-      <a href="/">返回主页</a>
-      <a href="/foundations/">返回 Foundations</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Switch to dark mode">Theme</button>
-    </nav>
-  </header>
-  <button class="toc-toggle" id="tocToggle" type="button" aria-expanded="false" aria-controls="lectureToc">目录</button>
+    {% include masthead.html detail='lecture' %}
+  <div class="folio-lecture-layout">
   <aside class="lecture-toc" id="lectureToc" aria-label="生成模型数学推导目录"><p>目录</p><nav><a id="toc-problem" href="#problem">总体问题</a><a id="toc-likelihood-kl" href="#likelihood-kl">MLE/KL</a><a id="toc-autoregressive" href="#autoregressive">Autoregressive</a><a id="toc-normalizing-flow" href="#normalizing-flow">Normalizing Flow</a><a id="toc-vae" href="#vae">VAE</a><a id="toc-vqvae" href="#vqvae">VQ-VAE/VQGAN</a><a id="toc-gan" href="#gan">GAN</a><a id="toc-score-matching" href="#score-matching">Score Matching</a><a id="toc-diffusion" href="#diffusion">Diffusion</a><a id="toc-flow-matching" href="#flow-matching">Flow Matching</a><a id="toc-energy-based-model" href="#energy-based-model">EBM</a><a id="toc-post-training" href="#post-training">Post-training</a><a id="toc-equivalence-caveats" href="#equivalence-caveats">等价与近似</a><a id="toc-modern-systems" href="#modern-systems">系统组合</a><a id="toc-unified-summary" href="#unified-summary">统一总结</a><a id="toc-references" href="#references">参考阅读</a></nav></aside>
   <main id="main" class="lecture has-shared-theme-shell">
     <header class="paper-header"><p class="kicker">Formal derivation notes</p><h1>生成模型数学推导</h1><p class="subtitle">从数据分布的概率建模出发，推导典型生成模型如何训练、如何采样，以及偏好后训练如何改变模型分布。</p></header>
@@ -614,6 +615,7 @@ compare speed, quality, diversity, alignment</code></pre><p class="algorithm-not
 <div class="summary-matrix"><table><thead><tr><th>方向</th><th>代表来源</th><th>阅读重点</th></tr></thead><tbody><tr><td>Autoregressive / Transformer</td><td><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a></td><td>Transformer 如何实现条件序列建模。</td></tr><tr><td>Normalizing Flow</td><td><a href="https://arxiv.org/abs/1605.08803">Real NVP</a>、<a href="https://arxiv.org/abs/1807.03039">Glow</a></td><td>可逆变换、Jacobian determinant、exact likelihood。</td></tr><tr><td>VAE</td><td><a href="https://arxiv.org/abs/1312.6114">Auto-Encoding Variational Bayes</a></td><td>ELBO、amortized inference、reparameterization trick。</td></tr><tr><td>VQ-VAE / VQGAN</td><td><a href="https://arxiv.org/abs/1711.00937">Neural Discrete Representation Learning</a>、<a href="https://arxiv.org/abs/2012.09841">Taming Transformers for High-Resolution Image Synthesis</a></td><td>离散 codebook、commitment loss、perceptual/adversarial tokenizer。</td></tr><tr><td>GAN</td><td><a href="https://arxiv.org/abs/1406.2661">Generative Adversarial Nets</a></td><td>minimax objective、optimal discriminator、JS divergence。</td></tr><tr><td>Score Matching</td><td><a href="https://jmlr.org/papers/v6/hyvarinen05a.html">Score Matching</a>、<a href="https://www.iro.umontreal.ca/~vincentp/Publications/smdae_techreport.pdf">Denoising Score Matching</a></td><td>未归一化密度、conditional score、noisy marginal score。</td></tr><tr><td>Diffusion / Score SDE</td><td><a href="https://arxiv.org/abs/2006.11239">Denoising Diffusion Probabilistic Models</a>、<a href="https://arxiv.org/abs/2011.13456">Score-Based Generative Modeling through SDEs</a></td><td>forward noising、ELBO、noise prediction、SDE/ODE 统一。</td></tr><tr><td>Flow Matching / Rectified Flow / MeanFlow</td><td><a href="https://arxiv.org/abs/2210.02747">Flow Matching for Generative Modeling</a>、<a href="https://arxiv.org/abs/2209.03003">Flow Straight and Fast</a>、<a href="https://arxiv.org/abs/2505.13447">Mean Flows for One-step Generative Modeling</a></td><td>probability path、marginal velocity field、ODE sampling、average velocity。</td></tr><tr><td>RLHF / PPO / DPO / GRPO</td><td><a href="https://arxiv.org/abs/1707.06347">Proximal Policy Optimization Algorithms</a>、<a href="https://arxiv.org/abs/2203.02155">InstructGPT</a>、<a href="https://arxiv.org/abs/2305.18290">Direct Preference Optimization</a>、<a href="https://arxiv.org/abs/2402.03300">DeepSeekMath / GRPO</a></td><td>KL-regularized reward maximization、preference loss、group-relative advantage。</td></tr><tr><td>视觉生成后训练</td><td><a href="https://arxiv.org/abs/2305.13301">DDPO</a>、<a href="https://arxiv.org/abs/2305.16381">DPOK</a></td><td>diffusion trajectory policy gradient、reward feedback、credit assignment。</td></tr></tbody></table></div>
 </section>
   </main>
+  </div>
   <footer class="page-footer"><a href="/">返回主页</a><a href="/foundations/">返回 Foundations</a></footer>
   <script src="./static/js/index.js" defer></script>
   <script src="./static/js/derivation-steppers.js" defer></script>

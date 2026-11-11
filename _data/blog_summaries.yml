@@ -1,0 +1,55 @@
+# 新文章可在 front matter 里写一句 summary；没有明确摘要时只显示标题，不抓取正文。
+/posts/2026-09-10-blog-strsr-spectral-trajectory-sr/: 从去噪轨迹和图像频谱解释单步超分的网格伪影，对照加入频率损失前后的复原结果。
+/posts/2026-08-26-blog-freeflow-latent-free-energy/: 在共享潜空间中搬运两种分子的平衡样本，再用密度变化修正自由能差估计。
+/posts/2026-08-26-blog-elite-gaussian-head-avatar/: 3D 先验约束头部几何，单步扩散补充面部细节，两者共同拟合可驱动的高斯头像。
+/posts/2026-08-24-blog-scaling-laws-carefully/: 对照 Kaplan 与 Chinchilla 的实验，解释固定算力时该怎样分配模型参数和训练数据。
+/posts/2026-08-24-blog-harness-engineering-self-improvement/: 从文件记忆、后台任务和评估反馈，看编码智能体怎样利用上一次运行的经验。
+/posts/2026-07-05-blog-gaussian-emotalker-real-time-emotional-talking-head/: 用语音驱动高斯头像的口型，再用情绪类别和强度调节面部表情。
+/posts/2026-07-05-blog-avatarforcing-one-step-streaming-talking-avatars/: 单步扩散逐段接收语音并生成视频，重点考察长时间说话时头像外观如何保持稳定。
+/posts/2026-06-25-blog-wan-streamer-real-time-interactive-foundation-models/: 拆解实时音视频模型如何边听边说，并在用户打断时调整回应。
+/posts/2026-06-23-blog-visual-generation-rl-post-training/: 比较 DPO、GRPO 等方法如何把偏好或奖励转成图像与视频生成模型的训练信号。
+/posts/2026-06-23-blog-sefi-image-semantic-first-diffusion/: 追踪语义和细节在扩散过程中的生成顺序，解释模型如何兼顾画面布局与纹理。
+/posts/2026-06-23-blog-dreamx-world-interactive-world-model/: 从相机控制和场景记忆入手，看交互式世界模型如何在重访旧地点时还原场景。
+/posts/2026-06-23-blog-cvpr-2026-report/: 梳理视觉评测、机器人系统和算力报告等议题，解读会议报告如何判断研究进展。
+/posts/2026-06-22-blog-flux2-representation-comparison/: 比较图像编码器保留的细节，以及这些细节如何影响重建质量和生成模型的学习难度。
+/posts/2026-06-21-blog-d4rt-dynamic-4d-reconstruction/: 给定视频中的一个位置和时刻，通过查询估计它在三维空间中的坐标。
+/posts/2026-06-15-blog-styletalk-controllable-speaking-styles/: 从参考视频提取说话风格，再结合目标语音，让同一句话呈现不同的面部动作。
+/posts/2026-06-15-blog-pc-talk-precise-facial-animation-control/: 将局部动作映射到隐式关键点，在语音驱动头像时单独调节面部表情。
+/posts/2026-06-09-blog-pid-pixel-diffusion-decoder/: 以图像潜变量和文本为条件，让像素空间的扩散解码器直接生成高分辨率细节。
+/posts/2026-05-28-blog-raev2-representation-autoencoders/: 从视觉编码器的多层特征出发，分析表征自编码器怎样兼顾重建细节与生成质量。
+/posts/2026-05-25-blog-elf-embedded-language-flows/: 在连续词向量中学习文本的生成轨迹，直到最后一步才解码为离散词元。
+/posts/2026-05-25-blog-dual-diffusion/: 同一 Transformer 同时学习图像的连续扩散和文本的离散扩散，兼顾生图与看图回答。
+/posts/2026-05-24-blog-seedance-2-0-world-complexity/: 按文生视频、图生视频和参考素材创作三种任务，比较画面、声音和控制效果。
+/posts/2026-05-24-blog-meanflow-one-step-generative-modeling/: 从瞬时速度推导一段时间内的平均速度，说明模型为何能用一次更新完成采样。
+/posts/2026-05-24-blog-mean-mode-screaming-mv-split/: 追踪图像 token 的均值在深层网络中如何逐层放大，解释分开处理均值和残差的作用。
+/posts/2026-05-24-blog-flow-opd-on-policy-distillation-flow-matching/: 让多个奖励专家指导同一学生模型，分析按学生自己的采样轨迹蒸馏如何处理奖励冲突。
+/posts/2026-05-24-blog-edit2restore-few-shot-image-restoration/: 用少量退化图与清晰图配对微调编辑模型，比较专用适配器与通用适配器的复原效果。
+/posts/2026-05-24-blog-code-as-agent-harness/: 通过可执行代码连接工具、状态和验证步骤，让智能体能检查并继续自己的工作。
+/posts/2026-05-24-blog-asymmetric-flow-models/: 分解像素空间的速度场，让模型用低秩预测处理高维图像噪声。
+/posts/2026-05-23-blog-sharp-monocular-view-synthesis/: 从单张照片预测三维高斯，解释它为何适合渲染原相机附近的小幅视角变化。
+/posts/2026-05-23-blog-follow-the-mean-reference-guided-flow-matching/: 用一组参考样本引导采样时的速度场，在冻结模型参数的情况下控制生成结果。
+/posts/2026-04-13-blog-plm-video-gen/: 拆解说话与倾听两路音频如何驱动角色，让它在实时对话中既能开口也能做出反应。
+/posts/2026-03-05-blog-selfflow/: 给同一样本中的不同位置设置两种噪声强度，让生成模型在学习去噪的同时学习语义表征。
+/posts/2026-02-03-blog-rope_extrapolation/: 从旋转如何编码相对距离出发，比较位置插值等方法扩展上下文长度的代价。
+/posts/2025/12/2026-01-08-blog-video-gen-self-forcing/: 让视频模型用自己生成的帧继续训练，分析训练与推理的上下文差异如何造成长视频漂移。
+/posts/2025/12/2025-12-29-blog-nonovlm-2-dataset_and_evaluate/: 跟踪图文样本从过滤、图像分块到序列打包的过程，并梳理视觉问答的评估流程。
+/posts/2025/12/2025-12-29-blog-nonovlm-1-models/: 沿一张图像的数据流，解释视觉编码器、投影层和语言解码器如何衔接。
+/posts/2025/12/2025-12-29-blog-nonovlm-0-train/: 对照 nanoVLM 的训练脚本，梳理模型初始化、梯度累积、分布式训练和验证。
+/posts/2025/12/2025-12-25-blog-nonochat-7-nonochat-ddp/: 从启动多个训练进程到同步梯度，说明多张 GPU 如何分摊同一批训练数据。
+/posts/2025/12/2025-12-25-blog-nonochat-6-evaluate/: 对照每字节比特数和下游任务表现，区分基础模型与对话模型各自该怎样评估。
+/posts/2025/12/2025-12-25-blog-nonochat-5-dataset-report/: 并列梳理预训练、中间训练、监督微调和强化学习四个阶段的数据来源与用途。
+/posts/2025/12/2025-12-25-blog-nonochat-4-rl/: 跟随一次回答采样，看奖励和优势估计如何进入策略梯度更新。
+/posts/2025/12/2025-12-25-blog-nonochat-3-sft/: 用一轮对话说明损失掩码怎样选中助手的回复，以及监督微调究竟在学习哪些词元。
+/posts/2025/12/2025-12-25-blog-nonochat-2-mid/: 对照预训练和监督微调，解释为什么中间训练会把用户输入也计入损失。
+/posts/2025/12/2025-12-25-blog-nonochat-1-base/: 跟踪一批文本从分词到损失计算的过程，看基础语言模型如何学习预测下一个词元。
+/posts/2025/12/2025-12-25-blog-nonochat-0-introduce/: 沿分词、预训练和对话微调梳理 nanochat 源码，定位各阶段的训练入口。
+/posts/2025/12/2025-12-15-blog-fusion-efficient-rectified-flow-image-fusion/: 在缺少标准融合图时，用融合先验引导整流流采样，合并红外与可见光图像的信息。
+/posts/2025/12/2025-12-10-blog-math-linear-transformer/: 借助空间的旋转、拉伸与翻转，直观理解矩阵乘法和线性变换。
+/posts/2025/12/2025-12-10-blog-math-linear-conception/: 将向量、子空间和矩阵等常见概念的定义与几何直觉放在一起对照。
+/posts/2025/12/2025-12-08-blog-restoration-DiT4SR/: 在扩散 Transformer 中加入低分辨率分支，通过注意力和残差把原图结构传给超分模型。
+/posts/2025/12/2025-12-05-blog-restoration-DPIR/: 拆解低质量图像分支与双重提示如何把全局结构和局部细节送入扩散复原模型。
+/posts/2025/12/2025-12-04-blog-avatar-float/: 先把身份与动作分开，再用流匹配从语音预测动作轨迹，驱动单张人像说话。
+/posts/2025/12/2025-12-03-blog-avatar-SVDF/: 将源照片和驱动视频的信号拼接输入 DiT，用时空注意力传递姿态与表情。
+/posts/2021/05/2022-07-26-blog-deeplearning_moco/: 解释动量编码器和负样本队列怎样配合，为无监督对比学习提供稳定的字典。
+/posts/2022/05/2022-05-28-blog-algorithm_problem_0/: 用哈希表按立方和分组，找出数值均小于一千、立方和相等的正整数对。
+/posts/2021/05/2021-05-26-blog-deeplearning_summary/: 从函数拟合和损失函数出发，回顾深度学习的基本直觉与工作中的体会。
