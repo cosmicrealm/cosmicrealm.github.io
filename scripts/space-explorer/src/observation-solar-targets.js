@@ -11,6 +11,7 @@ const moonIds = ['io', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus'];
 const phases = {mars: 2.44, jupiter: -.53, saturn: 1.26, uranus: -2.31, neptune: 2.82};
 const spin = {mars: 1.02596, jupiter: .4135, saturn: .444, uranus: -.7183, neptune: .6713};
 const tilt = {mars: 25.2, jupiter: 3.1, saturn: 26.7, uranus: 97.8, neptune: 28.3};
+const pendingMapColors = {jupiter:'#c7b395',saturn:'#d8c397',io:'#d3bd78',europa:'#d4ccbb',ganymede:'#aaa192',callisto:'#948273',enceladus:'#c6d5d9',titan:'#bd8646'};
 const planets = new Map(SOLAR_OBJECTS.filter(p => planetIds.includes(p.id)).map(p => [p.id, p]));
 const moons = new Map(GIANT_MOON_TARGETS.filter(p => moonIds.includes(p.id)).map(p => [p.id, p]));
 const minors = new Map(SOLAR_MINOR_OBJECTS.filter(p => ['ceres', 'vesta'].includes(p.id)).map(p => [p.id, p]));
@@ -72,10 +73,10 @@ function proceduralMap(id) {
   }
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
 }
-function bodyMaterial(map,id) {
-  return new T.ShaderMaterial({uniforms:{map:{value:map},sunDirection:{value:new T.Vector3(-1,0,0)},titan:{value:id==='titan'?1:0}},
+function bodyMaterial(map,id,mapReady) {
+  return new T.ShaderMaterial({uniforms:{map:{value:map},mapReady,pendingColor:{value:new T.Color(pendingMapColors[id] ?? '#b8b5ad')},sunDirection:{value:new T.Vector3(-1,0,0)},titan:{value:id==='titan'?1:0}},
     vertexShader:`varying vec2 vUv;varying vec3 normalWorld;void main(){vUv=uv;normalWorld=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D map;uniform vec3 sunDirection;uniform float titan;varying vec2 vUv;varying vec3 normalWorld;void main(){vec3 c=texture2D(map,vUv).rgb;if(titan>.5)c=mix(c,vec3(.73,.43,.17),.84);float light=max(dot(normalize(normalWorld),sunDirection),0.);gl_FragColor=vec4(c*(.045+1.25*pow(light,.7)),1.);
+    fragmentShader:`uniform sampler2D map;uniform float mapReady;uniform vec3 pendingColor;uniform vec3 sunDirection;uniform float titan;varying vec2 vUv;varying vec3 normalWorld;void main(){vec3 c=pendingColor;if(mapReady>.5)c=texture2D(map,vUv).rgb;if(titan>.5)c=mix(c,vec3(.73,.43,.17),.84);float light=max(dot(normalize(normalWorld),sunDirection),0.);gl_FragColor=vec4(c*(.045+1.25*pow(light,.7)),1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
@@ -93,8 +94,9 @@ export function createSolarObservationBodies(loader) {
   for(const id of [...planetIds,...moonIds,...minors.keys()]){
     const group=new T.Group(),axis=new T.Group();group.add(axis);
     let map;
-    if(giantMoonMaps[id]){map=loader.load(giantMoonMaps[id]);map.colorSpace=T.SRGBColorSpace;}else map=proceduralMap(id);
-    const material=bodyMaterial(map,id),surface=new T.Mesh(sphere,material);axis.add(surface);
+    const mapReady={value:giantMoonMaps[id]?0:1};
+    if(giantMoonMaps[id]){map=loader.load(giantMoonMaps[id],()=>{mapReady.value=1;});map.colorSpace=T.SRGBColorSpace;}else map=proceduralMap(id);
+    const material=bodyMaterial(map,id,mapReady),surface=new T.Mesh(sphere,material);axis.add(surface);
     if(id==='vesta')surface.scale.set(1.08,.86,1.05);
     if(planetIds.includes(id))axis.rotation.z=tilt[id]*DEG;
     const ring=id==='saturn'||id==='uranus'?rings(id):null;

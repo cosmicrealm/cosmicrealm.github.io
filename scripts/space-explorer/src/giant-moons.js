@@ -26,12 +26,14 @@ const tintByBody = {
 };
 
 function surfaceMaterial(id, loader) {
-  const texture = loader.load(giantMoonMaps[id]);
+  const mapReady = {value: 0};
+  const texture = loader.load(giantMoonMaps[id], () => { mapReady.value = 1; });
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
   return new T.ShaderMaterial({
     uniforms: {
       bodyMap: {value: texture},
+      mapReady,
       sunDirection: {value: sunlight},
       tint: {value: new T.Color(tintByBody[id])},
       titanHaze: {value: id === 'titan' ? 1 : 0},
@@ -49,6 +51,7 @@ function surfaceMaterial(id, loader) {
     `,
     fragmentShader: `
       uniform sampler2D bodyMap;
+      uniform float mapReady;
       uniform vec3 sunDirection;
       uniform vec3 tint;
       uniform float titanHaze;
@@ -57,8 +60,8 @@ function surfaceMaterial(id, loader) {
       varying vec2 mappedUv;
       varying vec3 viewNormal;
       void main() {
-        vec3 sampleColor = texture2D(bodyMap, mappedUv).rgb;
-        vec3 terrain = tint * (0.012 + sampleColor * imageGain);
+        vec3 terrain = tint * .48;
+        if (mapReady > .5) terrain = tint * (0.012 + texture2D(bodyMap, mappedUv).rgb * imageGain);
         float spot = 1.0 - smoothstep(.4, 1.1, length((mappedUv - vec2(.359, .388)) / vec2(.035, .036)));
         terrain *= mix(vec3(1.0), vec3(1.17, .77, .65), spot * spotContrast * .82);
         float sun = dot(normalize(viewNormal), normalize(mat3(viewMatrix) * sunDirection));
