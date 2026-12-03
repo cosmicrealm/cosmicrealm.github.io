@@ -1,10 +1,10 @@
-- name: Space Explorer · 太空探索
+- name: Space Explorer
   category: Interactive Astronomy
   status: Live demo
   featured: true
   homepage: true
   homepage_order: 4
-  homepage_url: /projects/space-explorer/
+  homepage_url: https://cosmicrealm-space-explorer.pages.dev/projects/space-explorer/
   date: 2026-12-03
   display_date: 12/2026
   teaser: /projects/space-explorer/assets/share.jpg
@@ -17,6 +17,8 @@
     - Science Education
   links:
     - label: Explore
+      url: https://cosmicrealm-space-explorer.pages.dev/projects/space-explorer/
+    - label: GitHub mirror
       url: /projects/space-explorer/
     - label: Source
       url: https://github.com/cosmicrealm/cosmicrealm.github.io/tree/main/scripts/space-explorer

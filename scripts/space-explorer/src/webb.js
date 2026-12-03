@@ -116,12 +116,13 @@ function surface(part, name, rgb, foil) {
   });
 }
 
-export async function loadWebb() {
-  const response = await fetch(meshData);
+export async function loadWebb({signal} = {}) {
+  const response = await fetch(meshData, {signal});
   if (!response.ok) throw new Error('韦伯模型加载失败，请刷新重试。');
   const zipped = await response.arrayBuffer();
   const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
   const bytes = await new Response(stream).arrayBuffer();
+  signal?.throwIfAborted();
   const root = new T.Group();
   const parts = new Map();
   const foil = foilRelief();

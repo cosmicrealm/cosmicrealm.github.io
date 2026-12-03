@@ -92,6 +92,10 @@ ${contextKnowledgeStyles}</style>
       <canvas id="webgl" aria-label="可旋转与缩放的三维模型"></canvas>
       ${viewerMarkup}
       <div class="stage-status" id="stage-status" role="status">正在加载三维模型与地图…</div>
+      <div class="model-loading" id="model-loading" role="status" hidden>
+        <span id="model-loading-message"></span>
+        <button class="action subtle" id="model-retry" type="button" hidden>重试加载</button>
+      </div>
       <div class="stage-top">
         <div class="stage-location">
           <button type="button" class="action glass" id="focus-back" aria-label="返回上一级" hidden>←</button>
@@ -756,6 +760,7 @@ function showCanvasFact(title, explanation) {
 }
 
 function refreshStage() {
+  updateModelStatus(view?.modelStatus?.() ?? null);
   const flat = state.mode === 'earth' && state.earthView === 'map';
   const closeMoon = state.mode === 'earth' && state.earthView === 'moon';
   const sky = state.mode === 'sky';
@@ -897,6 +902,21 @@ function refreshStage() {
   controlPanel.refresh(state, owner);
   refreshObjectViews(owner);
   updateContextKnowledge(document, owner, state);
+}
+
+function updateModelStatus(record) {
+  const panel = byId('model-loading');
+  const visible = record && ['loading', 'error'].includes(record.status);
+  panel.hidden = !visible;
+  if (record) {
+    stage.dataset.modelState = record.status;
+    stage.dataset.modelId = record.id;
+    write('model-loading-message', record.message || '正在加载精细模型…');
+  } else {
+    delete stage.dataset.modelState;
+    delete stage.dataset.modelId;
+  }
+  byId('model-retry').hidden = record?.status !== 'error';
 }
 
 function refreshObjectViews(owner) {
@@ -2124,6 +2144,7 @@ function updateOrbitMetrics() {
 }
 
 byId('clock-range').value = clock.range;
+byId('model-retry').addEventListener('click', () => view?.retryModel?.());
 byId('speed').value = String(clock.rate);
 refreshClock();
 navigateTo(resolveLocation(location.hash.slice(1), state)?.id ?? 'system', false);
@@ -2132,6 +2153,7 @@ try {
   view = await createView(byId('webgl'), stage, byId('part-marker'), markerSets, byId('scale-bar'), {
     onPartSelected: selectPart, onPlanetSelected: setSolarPlanet, onNeighborhoodSelected: setNeighborhoodTarget,
     onLessonSelected: setLagrangePoint, onGiantSelected: setGiantMoonTarget,
+    onModelStatus: updateModelStatus,
   });
   view.setInteraction(state.interaction);
   byId('stage-status').hidden = true;

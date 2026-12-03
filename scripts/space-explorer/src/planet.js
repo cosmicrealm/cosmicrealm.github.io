@@ -1,11 +1,39 @@
 import * as T from 'three';
-import {earthDay, earthCloud, earthNight, moonSurface} from './textures.js';
+import {earthDay, earthCloud, earthNight, moonSurface, mapPreviews} from './textures.js';
 import {moonElevation} from './moon-relief.js';
 
+const mapDetails = new WeakMap();
+const mapSources = [earthDay, earthCloud, earthNight, moonSurface, moonElevation];
+const detailGroups = {earth: [0, 1, 2], moon: [3, 4], all: [0, 1, 2, 3, 4]};
+const detailRetryMs = 30_000;
+const previewWaitMs = 2_500;
+
+function placeholderMap(color) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d');
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const texture = new T.Texture(canvas);
+  texture.needsUpdate = true;
+  texture.userData.texelSize = new T.Vector2(1, 1);
+  return texture;
+}
+
+function replaceMapImage(texture, image) {
+  // WebGL2 storage has immutable dimensions. Release the old GPU allocation
+  // before replacing a preview, while retaining every material's JS reference.
+  texture.dispose();
+  texture.image = image;
+  texture.userData.texelSize.set(1 / image.width, 1 / image.height);
+  texture.needsUpdate = true;
+}
+
 export async function loadMaps() {
-  const loader = new T.TextureLoader();
-  const sources = [earthDay, earthCloud, earthNight, moonSurface, moonElevation];
-  const images = await Promise.all(sources.map((source) => loader.loadAsync(source)));
+  const loader = new T.ImageLoader();
+  // The overview needs only 70 KB of previews. The 2 MB elevation map is useful
+  // only for a close lunar view; RGB(125,0,0) decodes to approximately zero height.
+  const images = ['#173951', '#000000', '#000000', '#91908d', '#7d0000'].map(placeholderMap);
   for (const texture of images) {
     texture.colorSpace = T.SRGBColorSpace;
     texture.anisotropy = 8;
@@ -18,7 +46,47 @@ export async function loadMaps() {
   relief.generateMipmaps = false;
   relief.minFilter = T.LinearFilter;
   relief.anisotropy = 1;
+  const details = images.map(() => ({ready: false, pending: null, attemptedAt: -Infinity}));
+  mapDetails.set(images, details);
+  const previews = Promise.all(mapPreviews.map(async (source, index) => {
+    try {
+      const image = await loader.loadAsync(source);
+      // A delayed preview may finish after the user has opened a detailed view.
+      if (!details[index].ready) replaceMapImage(images[index], image);
+    } catch {
+      // A missing preview must not prevent the simulator from opening. Detail
+      // requests can still replace the fallback when that view is selected.
+    }
+  }));
+  let timeout;
+  try {
+    // A stalled map must not keep the controls and other scenes behind a loading
+    // screen. Unfinished previews still upgrade their shared textures later.
+    await Promise.race([previews, new Promise(resolve => { timeout = setTimeout(resolve, previewWaitMs); })]);
+  } finally {
+    clearTimeout(timeout);
+  }
   return images;
+}
+
+/** Upgrade only a visited detail view, without replacing shared Texture objects. */
+export function ensureMapDetail(maps, subject = 'all') {
+  const entries = mapDetails.get(maps);
+  if (!entries) return Promise.resolve([]);
+  const indices = detailGroups[subject] ?? [];
+  return Promise.all(indices.map(index => {
+    const entry = entries[index];
+    if (entry.ready) return true;
+    if (entry.pending) return entry.pending;
+    if (Date.now() - entry.attemptedAt < detailRetryMs) return false;
+    entry.attemptedAt = Date.now();
+    entry.pending = new T.ImageLoader().loadAsync(mapSources[index]).then(image => {
+      replaceMapImage(maps[index], image);
+      entry.ready = true;
+      return true;
+    }).catch(() => false).finally(() => { entry.pending = null; });
+    return entry.pending;
+  }));
 }
 
 const surfaceVertex = `
@@ -241,7 +309,7 @@ export function makeMoon(texture, radius, detail = 48, relief) {
       map: {value: texture},
       lightDir: {value: new T.Vector3(-1, 0, 0)},
       elevationMap: {value: relief ?? null},
-      heightTexel: {value: new T.Vector2(1 / (relief?.image.width ?? 1), 1 / (relief?.image.height ?? 1))},
+      heightTexel: {value: relief?.userData.texelSize ?? new T.Vector2(1 / (relief?.image?.width ?? 1), 1 / (relief?.image?.height ?? 1))},
       reliefStrength: {value: 1},
     },
     vertexShader: moonVertex,

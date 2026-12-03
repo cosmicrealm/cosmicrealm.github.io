@@ -46,3 +46,37 @@ npm run test:space-explorer
 ```
 
 测试会检查公开入口、科普卡片、两台望远镜拆解与深场图、太阳实拍视频、桌面与手机全屏，以及联网失败后的手工定位、天空快照和同步回退。测试不会向 IP 定位服务发送访问者位置查询。可用 `CHROME_PATH` 指定已有浏览器；`SITE_URL` 可指向待验收站点，`SMOKE=1` 只运行公网关键路径。截图保存在仓库忽略的 `tmp/space-explorer-qa/`。
+
+## 首屏与按需加载
+
+首屏只读取四张低分辨率地月预览图（合计约 70 KB）和银河背景。高清地球、月球表面与高程贴图在相关近景中升级；韦伯与哈勃模型仅在进入对应拆解场景时下载。预览请求最多等待 2.5 秒，连接卡住时先显示简化地球，图片到达后继续升级；迟到的预览不会覆盖已加载的高清地图。模型请求会复用，加载时可以继续切换场景；失败或超时后提供重试，拆解滑块的当前值会保留。观测图和行星卫星贴图也不占用首屏请求队列。
+
+在 390 × 844 视口、100 ms 延迟、约 3 Mbps 下载限速、关闭缓存的本地浏览器对比中，首屏请求的媒体从约 10.16 MB 降到 0.30 MB，画布就绪从约 35 秒降到 8 秒。此为同机受控对比，不代表所有手机网络的实际耗时；本地服务器未压缩 JavaScript。
+
+运行 `npm run test:space-explorer:loading`（仓库根目录）检查首屏下载边界、延迟请求期间切换、模型失败重试与高清地图按需加载。
+
+## Cloudflare Pages 分发
+
+除了 GitHub Pages，应用还发布到独立的 Cloudflare Pages 项目 `cosmicrealm-space-explorer`：
+
+- 应用地址：<https://cosmicrealm-space-explorer.pages.dev/projects/space-explorer/>
+- 原有地址：<https://cosmicrealm.github.io/projects/space-explorer/>
+- 不使用 Pages Functions，不依赖有声书的 R2 bucket。资源总量约 16 MB，单文件均低于 Pages 的 25 MiB 限制。
+- `prepare-cloudflare.mjs` 仅复制清单校验通过的公开应用文件及分享图到 `tmp/space-explorer-cloudflare/`，不会上传源码、密钥或其他项目。
+- 带哈希的静态资产设置一年缓存；HTML 每次重新验证。保留 staging 中的旧哈希文件，避免缓存页面在更新期间找不到旧文件。不要把 staging 用来存放其他文件。
+- 太阳视频在 Cloudflare 地址下重定向至原有 GitHub 资源：Pages 当前不支持视频 Range 请求，GitHub 实测返回 206，避免影响 iPhone/Safari 播放和拖动。
+- Cloudflare 根路径跳转到应用；返回项目列表时跳转到原站。缺失资源返回 404，不用单页路由回退把模型请求变成 HTML。
+
+在仓库根目录发布（Wrangler 4，需先完成 `wrangler login`）：
+
+```sh
+npm run build:space-explorer
+npm --prefix scripts/space-explorer run check
+node scripts/space-explorer/prepare-cloudflare.mjs
+npx wrangler pages deploy tmp/space-explorer-cloudflare \
+  --project-name cosmicrealm-space-explorer --branch main
+```
+
+两个托管地址需要同时更新：Cloudflare 上传验证通过后，再提交生成目录并推送 GitHub Pages。新环境可先 `wrangler pages project list` 确认当前登录账号已有该项目。回滚可在 Cloudflare Pages 的 Deployments 中恢复上一版，同时恢复 GitHub 发布提交。
+
+官方说明：[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/)、[Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)、[缓存响应头](https://developers.cloudflare.com/pages/configuration/headers/)。

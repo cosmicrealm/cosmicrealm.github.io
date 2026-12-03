@@ -2,7 +2,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {rng} from '../vendor/teardown/util.js';
 import {TAU, DEG, EARTH_RADIUS, MOON_RADIUS, SUN_RADIUS, SUN_DISTANCE, L2_DISTANCE, KM_PER_UNIT, HALO_PERIOD, MOON_PERIOD, HUBBLE_PERIOD, EARTH_YEAR, illumination, hubbleAt, moonAt, webbAt} from './dynamics.js';
-import {atmosphere, earthMaterial, loadMaps, makeEarth, makeMoon} from './planet.js';
+import {atmosphere, earthMaterial, loadMaps, ensureMapDetail, makeEarth, makeMoon} from './planet.js';
 import {PARTS, loadWebb} from './webb.js';
 import {HUBBLE_PARTS, loadHubble} from './hubble.js';
 import {createObservation} from './observe.js';
@@ -139,7 +139,7 @@ function finishInteraction(control) {
 
 export async function createView(
   canvas, viewport, tag, markerGroups, scale,
-  {onPartSelected, onPlanetSelected, onNeighborhoodSelected, onLessonSelected, onGiantSelected},
+  {onPartSelected, onPlanetSelected, onNeighborhoodSelected, onLessonSelected, onGiantSelected, onModelStatus},
 ) {
   const {markers, solarMarkers, neighborhoodMarkers, lessonMarkers, giantMarkers, weatherMarkers,
     missionMarkers, eclipseMarkers, skyMarkers, kuiperMarkers, expeditionMarkers} = markerGroups;
@@ -148,14 +148,14 @@ export async function createView(
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const [maps, webb, hubble] = await Promise.all([loadMaps(), loadWebb(), loadHubble()]);
-  const environment = makeReflectionEnvironment(renderer);
+  const maps = await loadMaps();
+  let webb, hubble, environment, lighting, hubbleLighting;
   const body = new T.Scene();
-  body.add(webb.root);
-  const lighting = bodyLight(renderer, body, environment);
   const hubbleScene = new T.Scene();
-  hubbleScene.add(hubble.root);
-  const hubbleLighting = bodyLight(renderer, hubbleScene, environment);
+  const fineModels = {
+    webb: {id: 'webb', title: '韦伯', mode: 'parts', status: 'idle', load: loadWebb, scene: body},
+    hubble: {id: 'hubble', title: '哈勃', mode: 'hubble', status: 'idle', load: loadHubble, scene: hubbleScene},
+  };
   const observation = await createObservation(renderer, maps);
   const solarSystem = createSolarSystem(renderer, canvas, maps, onPlanetSelected);
   const neighborhood = createNeighborhood(renderer, canvas, onNeighborhoodSelected);
@@ -246,6 +246,75 @@ export async function createView(
   let hubblePoseKey = '';
   let modeChange = true;
   let activeLabels = [];
+  let latestState;
+  let reportedModelStatus = '';
+
+  function activeModel() {
+    // main retains this mutable state object even when an image-only view skips render().
+    // Inspect its current mode so a completed background request cannot affect that view.
+    const activeMode = latestState?.mode ?? mode;
+    return activeMode === 'parts' ? fineModels.webb : activeMode === 'hubble' ? fineModels.hubble : null;
+  }
+
+  function modelStatus() {
+    const record = activeModel();
+    if (!record) return null;
+    return {
+      id: record.id,
+      status: record.status,
+      message: record.status === 'loading' ? `正在加载${record.title}精细模型，首次打开可能需要一点时间。`
+        : record.status === 'error' ? record.message : '',
+    };
+  }
+
+  function reportModelStatus() {
+    const value = modelStatus();
+    const key = value ? [value.id, value.status, value.message].join(':') : '';
+    if (key === reportedModelStatus) return;
+    reportedModelStatus = key;
+    onModelStatus?.(value);
+  }
+
+  function requestModel(record, retry = false) {
+    if (record.pending) return record.pending;
+    if (record.status === 'ready') return Promise.resolve(record.model);
+    if (record.status === 'error' && !retry) return Promise.resolve(null);
+    record.status = 'loading';
+    record.message = '';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90_000);
+    record.pending = Promise.resolve().then(() => record.load({signal: controller.signal})).then(model => {
+      controller.signal.throwIfAborted();
+      record.model = model;
+      record.scene.add(model.root);
+      if (record.id === 'webb') webb = model;
+      else hubble = model;
+      record.status = 'ready';
+      // Apply the latest controls and camera on the next render of this model, never
+      // from this asynchronous callback. Other scenes continue without interruption.
+      record.needsReset = true;
+      return model;
+    }).catch(() => {
+      record.status = 'error';
+      record.message = controller.signal.aborted
+        ? `${record.title}模型加载超时，请检查网络后重试。`
+        : `${record.title}模型暂时无法加载，请检查网络后重试。`;
+      return null;
+    }).finally(() => {
+      clearTimeout(timeout);
+      record.pending = null;
+      reportModelStatus();
+    });
+    reportModelStatus();
+    return record.pending;
+  }
+
+  function renderModelPending(record) {
+    if (record.status === 'idle') requestModel(record);
+    tag.hidden = true;
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+  }
 
   function size() {
     const w = Math.max(1, viewport.clientWidth);
@@ -317,7 +386,7 @@ export async function createView(
       perspective.fov = 38;
       let range = 26.2 * (1 + .34 * hubbleAmount) / narrow;
       bodyControls.target.set(0, 0, 0);
-      if (state.hubbleIsolate && state.hubblePart) {
+      if (hubble && state.hubbleIsolate && state.hubblePart) {
         const focus = hubble.focusBounds(state.hubblePart, state.hubbleExplode).getBoundingSphere(new T.Sphere());
         bodyControls.target.copy(focus.center);
         range = Math.max(2.6, focus.radius * 3.6 / narrow);
@@ -347,7 +416,7 @@ export async function createView(
       bodyControls.minDistance = 3;
       bodyControls.maxDistance = 106;
       let range = distance / narrow;
-      if (state.isolate && state.part) {
+      if (webb && state.isolate && state.part) {
         const sphere = webb.focusBounds(state.part, state.layer, state.explode).getBoundingSphere(new T.Sphere());
         bodyControls.target.copy(sphere.center);
         range = Math.max(4.2, sphere.radius * 3.55 / narrow);
@@ -405,11 +474,17 @@ export async function createView(
   }
 
   function change(state) {
+    latestState = state;
     const route = state.mode === 'lesson' ? state.lesson : state.mode === 'orbit' ? state.crop
       : state.mode;
     const nextExtra = Object.hasOwn(extraSceneFactories, route) ? route : '';
     if (mode === state.mode && crop === state.crop && lens === state.earthView && sceneScale === state.scaleMode
-      && extraSceneKey === nextExtra) return;
+      && extraSceneKey === nextExtra) {
+      // Image-only views skip render(), so returning to this 3D scene may leave
+      // the same mode key even though its model finished loading in the meantime.
+      reportModelStatus();
+      return;
+    }
     if (extraSceneKey !== nextExtra) {
       activeExtra?.view.setEnabled(false);
       extraSceneKey = nextExtra;
@@ -439,6 +514,13 @@ export async function createView(
     scale.hidden = true;
     size();
     if (mode !== 'parts' || before !== 'parts') reset(state, state.bodyView);
+    if (mode === 'earth') ensureMapDetail(maps, lens === 'moon' ? 'moon' : 'earth');
+    else if (mode === 'orbit' && ['moon', 'hubble', 'halo', 'full'].includes(crop)) {
+      ensureMapDetail(maps, crop === 'moon' ? 'all' : 'earth');
+    }
+    const model = activeModel();
+    if (model?.status === 'idle') requestModel(model);
+    reportModelStatus();
   }
 
   function placeLabel(element, position, camera, offsetX, offsetY, message) {
@@ -652,6 +734,16 @@ export async function createView(
   }
 
   function renderBody(state, dt) {
+    if (!webb) return renderModelPending(fineModels.webb);
+    if (!lighting) {
+      environment ??= makeReflectionEnvironment(renderer);
+      lighting = bodyLight(renderer, body, environment);
+    }
+    if (fineModels.webb.needsReset) {
+      fineModels.webb.needsReset = false;
+      poseKey = '';
+      reset(state, state.bodyView);
+    }
     const step = state.reduced ? 1 : 1 - Math.exp(-dt * 9);
     const before = amount;
     amount += (state.explode - amount) * step;
@@ -676,6 +768,16 @@ export async function createView(
   }
 
   function renderHubble(state, dt) {
+    if (!hubble) return renderModelPending(fineModels.hubble);
+    if (!hubbleLighting) {
+      environment ??= makeReflectionEnvironment(renderer);
+      hubbleLighting = bodyLight(renderer, hubbleScene, environment);
+    }
+    if (fineModels.hubble.needsReset) {
+      fineModels.hubble.needsReset = false;
+      hubblePoseKey = '';
+      reset(state);
+    }
     const before = hubbleAmount;
     const step = state.reduced ? 1 : 1 - Math.exp(-dt * 9);
     hubbleAmount += (state.hubbleExplode - hubbleAmount) * step;
@@ -711,7 +813,8 @@ export async function createView(
   }
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (event.isPrimary && event.button === 0 && (mode === 'parts' || mode === 'hubble')) {
+    const model = mode === 'hubble' ? hubble : mode === 'parts' ? webb : null;
+    if (event.isPrimary && event.button === 0 && model) {
       pointerStart = [event.clientX, event.clientY];
     }
   });
@@ -723,7 +826,8 @@ export async function createView(
     const rect = canvas.getBoundingClientRect();
     pointer.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
     ray.setFromCamera(pointer, perspective);
-    const root = mode === 'hubble' ? hubble.root : webb.root;
+    const root = mode === 'hubble' ? hubble?.root : webb?.root;
+    if (!root) return;
     for (const {object} of ray.intersectObject(root, true)) {
       const id = visiblePart(object, root);
       if (id) {
@@ -738,6 +842,11 @@ export async function createView(
     reset,
     setInteraction,
     zoom,
+    modelStatus,
+    retryModel() {
+      const record = activeModel();
+      return record ? requestModel(record, true) : Promise.resolve(null);
+    },
     setSkyDirection(azimuth, altitude) {
       if (extraSceneKey === 'sky') activeExtra.view.setDirection(azimuth, altitude);
     },
@@ -762,7 +871,7 @@ export async function createView(
       else if (mode === 'earth') renderEarth(state);
       else if (mode === 'observe') observation.render(state, width, height);
       else if (mode === 'hubble') renderHubble(state, dt);
-      else renderBody(state, dt);
+      else if (mode === 'parts') renderBody(state, dt);
     },
   };
 }

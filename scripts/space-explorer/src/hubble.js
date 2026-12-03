@@ -242,8 +242,13 @@ function opticalFrame(group) {
   for (const y of [-1.98, -1.53, -1.08, -.72]) ring(group, .248, .016, structure, y);
 }
 
-export async function loadHubble() {
-  const {scene} = await new GLTFLoader().loadAsync(glb);
+export async function loadHubble({signal} = {}) {
+  const response = await fetch(glb, {signal});
+  if (!response.ok) throw new Error('哈勃模型加载失败，请刷新重试。');
+  const bytes = await response.arrayBuffer();
+  signal?.throwIfAborted();
+  const {scene} = await new GLTFLoader().parseAsync(bytes, new URL('.', glb).href);
+  signal?.throwIfAborted();
   const root = new T.Group();
   root.rotation.set(.06, -.16, -.59);
   const sections = new Map();

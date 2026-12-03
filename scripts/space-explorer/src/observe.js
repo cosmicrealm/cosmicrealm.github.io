@@ -3,7 +3,7 @@ import {
   DEG, EARTH_RADIUS, MOON_RADIUS, SUN_RADIUS, TAU,
 } from './dynamics.js';
 import {geocentricPositions} from './orbit-positions.js';
-import { atmosphere, makeEarth, makeMoon } from './planet.js';
+import { atmosphere, ensureMapDetail, makeEarth, makeMoon } from './planet.js';
 import { cosmicCliffs, southernRing, sunDisc } from './observation-images.js';
 import {SOLAR_OBSERVATION_TARGETS, SOLAR_OBSERVATION_IDS, OBSERVATION_POINTING_SOURCES, addSolarObservationPositions, createSolarObservationBodies, observationLabelPlacement} from './observation-solar-targets.js';
 export {OBSERVATION_POINTING_SOURCES};
@@ -274,7 +274,19 @@ function makeFieldDecoration(scene) {
   };
 }
 
+// Keep inactive observation imagery and its eight satellite maps out of the
+// overview's request queue. The first observation frame creates this scene.
 export function createObservation(renderer, maps) {
+  let observation;
+  return {
+    render(state, width, height) {
+      observation ??= createObservationScene(renderer, maps);
+      return observation.render(state, width, height);
+    },
+  };
+}
+
+function createObservationScene(renderer, maps) {
   const scene = new T.Scene();
   scene.background = new T.Color('#04070d');
   const camera = new T.PerspectiveCamera(1, 1, 1e-6, 100);
@@ -284,15 +296,13 @@ export function createObservation(renderer, maps) {
   const moon = makeMoon(maps[3], 1, 128, maps[4]);
   const plane = new T.PlaneGeometry(1, 1);
   const loader = new T.TextureLoader();
-  const sun = makeSolarImage(texture(loader, sunDisc), plane);
+  const sun = makeSolarImage(null, plane);
   scene.add(earth.group, moon, sun);
   const archive = new T.Mesh(plane, new T.MeshBasicMaterial({ color: 0x000000, toneMapped: false }));
   archive.position.z = -1;
   scene.add(archive);
-  const archives = {
-    'southern-ring': texture(loader, southernRing),
-    'cosmic-cliffs': texture(loader, cosmicCliffs),
-  };
+  const archiveSources = {'southern-ring': southernRing, 'cosmic-cliffs': cosmicCliffs};
+  const archives = {};
   const solarBodies = createSolarObservationBodies(loader);
   scene.add(...Object.values(solarBodies.objects));
   const objects = { earth: earth.group, moon, sun, ...solarBodies.objects };
@@ -320,7 +330,7 @@ export function createObservation(renderer, maps) {
   function renderArchive(frame) {
     const source = OBSERVATION_TARGETS[frame.id];
     if (lastArchive !== frame.id) {
-      archive.material.map = archives[frame.id];
+      archive.material.map = archives[frame.id] ??= texture(loader, archiveSources[frame.id]);
       archive.material.color.set(0xffffff);
       archive.material.needsUpdate = true;
       lastArchive = frame.id;
@@ -352,6 +362,7 @@ export function createObservation(renderer, maps) {
       closest = Math.min(closest, objectDistance - radius);
       furthest = Math.max(furthest, objectDistance + radius);
       if (id === 'sun') {
+        sun.material.uniforms.map.value ??= texture(loader, sunDisc);
         const extent = 2 * Math.tan(angularRadius(radius, objectDistance)) * objectDistance / solarDiskFraction;
         object.scale.set(extent, extent, 1);
         object.lookAt(eye);
@@ -413,6 +424,8 @@ export function createObservation(renderer, maps) {
     render(state, width, height) {
       camera.aspect = Math.max(1, width) / Math.max(1, height);
       const frame = observationFrame(state, camera.aspect);
+      if (frame.id === 'earth') ensureMapDetail(maps, 'earth');
+      else if (frame.id === 'moon') ensureMapDetail(maps, 'moon');
       frame.height = height;frame.width = width;
       archive.visible = frame.metrics.image;
       if (archive.visible) {

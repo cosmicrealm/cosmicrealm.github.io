@@ -31,6 +31,7 @@ const smoke = process.env.SMOKE === '1';
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://cosmicrealm.github.io/projects/space-explorer/');
     assert.equal(await page.locator('.site-return').getAttribute('href'), '/projects/');
     assert.equal([...requested].some(url => /^https?:/.test(url) && new URL(url).origin !== new URL(base).origin), false, 'initial load must not need external services');
+    assert.equal([...requested].some(url => /\/(webb-mesh-.*\.bin|hubble-.*\.glb)$/.test(url)), false, 'overview must not download detailed telescope models');
     console.log('PASS public-path startup, metadata, assets and no mandatory external calls');
 
     const card = page.locator('#context-knowledge');
@@ -51,6 +52,7 @@ const smoke = process.env.SMOKE === '1';
 
     for (const owner of ['hubble', 'webb']) {
       await select('spacecraft', owner);
+      await page.waitForSelector(`.stage[data-model-id="${owner}"][data-model-state="ready"]`, {timeout:120000});
       const slider = page.locator(owner === 'hubble' ? '#hubble-explode' : '#explode');
       await slider.fill('65');
       assert.equal(await slider.inputValue(), '65');
@@ -89,6 +91,7 @@ const smoke = process.env.SMOKE === '1';
     await page.screenshot({path:path.join(artifacts, 'desktop-lagrange.png')});
 
     await select('spacecraft', 'webb');
+    await page.waitForSelector('.stage[data-model-id="webb"][data-model-state="ready"]', {timeout:120000});
     await page.locator('#fullscreen').click();
     await page.locator('#fullscreen-controls').click();
     assert(await card.isVisible());
