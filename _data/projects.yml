@@ -1,3 +1,26 @@
+- name: Space Explorer · 太空探索
+  category: Interactive Astronomy
+  status: Live demo
+  featured: true
+  homepage: true
+  homepage_order: 4
+  homepage_url: /projects/space-explorer/
+  date: 2026-12-03
+  display_date: 12/2026
+  teaser: /projects/space-explorer/assets/share.jpg
+  teaser_alt: Interactive solar system with planets, orbital paths, and astronomy controls
+  highlight: Explore space through interactive 3D scenes and astronomy experiments
+  summary: An interactive astronomy playground with the Solar System, planetary moons, spacecraft, neighboring stars, telescope views, and hands-on experiments. Switch between true and illustrative scales, explore Hubble and Webb, and learn with concise explanations in Chinese.
+  tags:
+    - Astronomy
+    - Interactive 3D
+    - Science Education
+  links:
+    - label: Explore
+      url: /projects/space-explorer/
+    - label: Source
+      url: https://github.com/cosmicrealm/cosmicrealm.github.io/tree/main/scripts/space-explorer
+
 - name: Style-Talking
   category: Digital Human
   status: Project page

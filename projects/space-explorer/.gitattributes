@@ -1,0 +1,4 @@
+# Bundled vendor GLSL strings preserve their original whitespace.
+assets/app-*.js linguist-generated -whitespace
+assets/app-*.css linguist-generated
+build-manifest.json linguist-generated
