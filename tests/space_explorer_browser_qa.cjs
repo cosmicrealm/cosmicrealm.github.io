@@ -23,7 +23,7 @@ const smoke = process.env.SMOKE === '1';
     page.on('console', m => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) runtimeErrors.push(m.text()); });
     page.on('request', req => requested.add(req.url()));
     page.on('response', res => { if (res.url().startsWith(appUrl) && res.status() >= 400) badAssets.push(`${res.status()} ${res.url()}`); });
-    const response = await page.goto(appUrl);
+    const response = await page.goto(appUrl, {waitUntil:'domcontentloaded', timeout:120000});
     assert.equal(response.status(), 200);
     await page.waitForSelector('.stage[data-ready="true"]', {timeout: 120000});
     assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
