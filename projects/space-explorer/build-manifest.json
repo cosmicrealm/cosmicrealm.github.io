@@ -1,20 +1,20 @@
 {
   "version": 1,
-  "entry": "assets/app-VTEM2QWH.js",
-  "stylesheet": "assets/app-95fd725dfe55.css",
+  "entry": "assets/app-LR354WFF.js",
+  "stylesheet": "assets/app-3028f620f2cc.css",
   "files": [
     {
-      "path": "assets/app-95fd725dfe55.css",
-      "bytes": 38291,
-      "sha256": "95fd725dfe55832687f2aad31bed1ba49dafa0344780ca7e95dcbfd8cac7ccd0"
+      "path": "assets/app-3028f620f2cc.css",
+      "bytes": 38934,
+      "sha256": "3028f620f2cc518a43fd7c144390f0861aaa393f95ee8e83a0a0c044ed76bdaf"
     },
     {
-      "path": "assets/app-VTEM2QWH.js",
-      "bytes": 1806299,
-      "sha256": "de83ac3443b8a423396a17feae0bccd59c044c5bd52cdd6f7c5bb87960113591"
+      "path": "assets/app-LR354WFF.js",
+      "bytes": 1828042,
+      "sha256": "1f690deed562476ef3ad2706abcfddd8702a5de4134d1edb0e259fa9e2cd39cf"
     },
     {
-      "path": "assets/app-VTEM2QWH.js.LEGAL.txt",
+      "path": "assets/app-LR354WFF.js.LEGAL.txt",
       "bytes": 1387,
       "sha256": "24c0ed6159401910211a6dcdeab5b7c5c27ebdf2d0be04215209016a0c5bffd6"
     },
@@ -211,7 +211,7 @@
     {
       "path": "index.html",
       "bytes": 1664,
-      "sha256": "17b5682ad3c6bb868d32aebcb8594a95cfd2e7b551615b096bf75cf5d582fe16"
+      "sha256": "526f1d18241e87e7e5166c282afbc49391a3ccd37c60d0f6545e36009d793467"
     },
     {
       "path": "THIRD_PARTY_NOTICES.txt",

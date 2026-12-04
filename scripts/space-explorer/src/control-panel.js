@@ -1,5 +1,14 @@
+import {bilingualLabel, englishNames} from './english-annotations.js';
+
 // Navigation stays inside the toolbar when that same toolbar enters fullscreen.
 const installedPanels = new WeakMap();
+const categoryEnglish = {
+  planets: 'Planets & Small Bodies', moons: 'Planetary Moons', earth: 'Earth & Moon',
+  structure: 'Solar System Structure', experiments: 'Astronomy Experiments',
+  spacecraft: 'Spacecraft', neighbors: 'Nearby Stars & Exoplanets',
+};
+const directEnglish = {'local-sky':'My Local Sky', system:'Solar System'};
+const categoryWidths = {planets:145, moons:128, earth:112, structure:147, experiments:149, spacecraft:105, neighbors:167};
 const aliases = {
   'local-sky': '我的天空 我这里的天空 本地天空 IP 经纬度 定位 拍照 地面观测',
   system: '太阳系总览 太阳系全景',
@@ -48,9 +57,10 @@ export function findControlScenes(groups, query, direct = []) {
   const terms = String(query ?? '').replace(/(哈勃|韦伯|韦布|hubble|webb)(深场|观测|拆解)/gi, '$1 $2').trim().split(/\s+/).map(normalize).filter(Boolean);
   if (!terms.length) return [];
   return entriesFor(groups, direct).map(item => {
-    const title = normalize(item.title);
-    const objectText = normalize([item.title, item.id, aliases[item.id] ?? '', item.searchTerms ?? '', item.section ?? ''].join(' '));
-    const text = objectText + normalize(item.group);
+    const title = normalize([item.title, englishNames(item.title)].join(' '));
+    const sourceText = [item.title, item.id, aliases[item.id] ?? '', item.searchTerms ?? '', item.section ?? ''].join(' ');
+    const objectText = normalize(sourceText + ' ' + englishNames(sourceText));
+    const text = objectText + normalize([item.group, categoryEnglish[item.groupId] ?? '', englishNames(item.group)].join(' '));
     if (!terms.every(term => text.includes(term))) return null;
     const score = terms.reduce((sum, term) => sum + (title === term ? 20 : title.startsWith(term) ? 12 : title.includes(term) ? 8 : objectText.includes(term) ? 4 : 1), 0);
     return {...item, score};
@@ -65,23 +75,31 @@ function categoryOptions(group) {
     sections.get(section).push(item);
   }
   return [...sections].map(([section, items]) => {
-    const options = items.map(item => `<option value="${escapeHTML(item.id)}" data-title="${escapeHTML(item.title)}">${escapeHTML(item.title)}</option>`).join('');
-    return section ? `<optgroup label="${escapeHTML(section)}">${options}</optgroup>` : options;
+    const options = items.map(item => `<option value="${escapeHTML(item.id)}" data-title="${escapeHTML(bilingualLabel(item.title))}">${escapeHTML(bilingualLabel(item.title))}</option>`).join('');
+    return section ? `<optgroup label="${escapeHTML(bilingualLabel(section))}">${options}</optgroup>` : options;
   }).join('');
+}
+
+function navigationCaption(chinese, english) {
+  return `<span class="navigation-caption"><span>${escapeHTML(chinese)}</span><small lang="en">${escapeHTML(english)}</small></span>`;
 }
 
 export function navigationMarkup(groups = [], direct = []) {
   return `<nav id="primary-navigation" aria-label="探索太空">
     <div class="navigation-strip">
-      ${direct.map(item => `<button type="button" class="navigation-direct" data-nav-direct="${escapeHTML(item.id)}">${escapeHTML(item.title)}</button>`).join('')}
+      ${direct.map(item => `<button type="button" class="navigation-direct" data-nav-direct="${escapeHTML(item.id)}" title="${escapeHTML(item.title + ' · ' + (directEnglish[item.id] ?? englishNames(item.title)))}">${navigationCaption(item.title, directEnglish[item.id] ?? englishNames(item.title))}</button>`).join('')}
       <span class="navigation-divider" aria-hidden="true"></span>
-      ${groups.map(group => `<label class="navigation-category" style="--category-width:${(group.shortTitle || group.title).length * 12 + 34}px"><span aria-hidden="true">${escapeHTML(group.shortTitle || group.title)}</span><span class="navigation-chevron" aria-hidden="true">⌄</span><select data-nav-group="${escapeHTML(group.id)}" aria-label="${escapeHTML(group.title)}" title="${escapeHTML(group.title)}"><option value="" disabled>${escapeHTML(group.shortTitle || group.title)}</option>${categoryOptions(group)}</select></label>`).join('')}
+      ${groups.map(group => {
+        const english = categoryEnglish[group.id] ?? englishNames(group.title);
+        const accessibleTitle = `${group.title} · ${english}`;
+        return `<label class="navigation-category" style="--category-width:${categoryWidths[group.id] ?? 140}px"><span aria-hidden="true">${navigationCaption(group.shortTitle || group.title, english)}</span><span class="navigation-chevron" aria-hidden="true">⌄</span><select data-nav-group="${escapeHTML(group.id)}" aria-label="${escapeHTML(accessibleTitle)}" title="${escapeHTML(accessibleTitle)}"><option value="" disabled>${escapeHTML(accessibleTitle)}</option>${categoryOptions(group)}</select></label>`;
+      }).join('')}
     </div>
     <button type="button" id="nav-search-toggle" aria-label="搜索天体、实验和航天器" title="搜索天体、实验和航天器" aria-controls="navigation-menu" aria-haspopup="dialog" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>搜索</span></button>
   </nav>
   <section id="navigation-menu" role="dialog" aria-modal="false" aria-labelledby="navigation-menu-title" hidden>
     <header class="navigation-menu-header"><div><span class="navigation-menu-eyebrow">太空探索</span><h2 id="navigation-menu-title">搜索对象</h2></div><button type="button" id="navigation-menu-close" aria-label="关闭导航菜单">×</button></header>
-    <div class="navigation-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><label class="navigation-sr-only" for="control-scene-search">搜索全部天体、实验和航天器</label><input type="search" id="control-scene-search" placeholder="搜索天体、实验、航天器…" autocomplete="off" spellcheck="false" aria-controls="control-search-results"><button type="button" id="navigation-search-clear" aria-label="清空搜索" hidden>×</button></div>
+    <div class="navigation-search-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><label class="navigation-sr-only" for="control-scene-search">搜索全部天体、实验和航天器</label><input type="search" id="control-scene-search" placeholder="中文或英文名称，如 Europa…" autocomplete="off" spellcheck="false" aria-controls="control-search-results"><button type="button" id="navigation-search-clear" aria-label="清空搜索" hidden>×</button></div>
     <p id="navigation-menu-status" role="status" aria-live="polite"></p>
     <div id="control-search-results" aria-label="探索对象"></div>
     <footer class="navigation-menu-footer"><span>每个对象，一个入口</span><span><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Esc</kbd> 收起</span></footer>
@@ -94,7 +112,10 @@ export const controlPanelStyles = `
 .navigation-strip { display:flex; align-items:center; gap:4px; min-width:0; flex:1; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
 .navigation-strip::-webkit-scrollbar { display:none; }
 #primary-navigation button, #primary-navigation .navigation-category { flex:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:37px; padding:8px 11px; border:1px solid transparent; border-radius:7px; background:transparent; color:#adc0d0; font:inherit; font-size:12px; font-weight:550; line-height:1.35; white-space:nowrap; cursor:pointer; transition:background .15s,color .15s,border-color .15s; }
-#primary-navigation .navigation-direct { color:#c5dbe7; }
+#primary-navigation .navigation-direct { color:#c5dbe7; min-width:104px; }
+.navigation-caption { display:grid; gap:2px; text-align:left; min-width:0; }
+.navigation-caption small { color:#7fa4b4; font-size:9px; font-weight:400; line-height:1.3; letter-spacing:0; }
+#primary-navigation [aria-current] .navigation-caption small { color:#91c5c6; }
 #primary-navigation button:hover, #primary-navigation .navigation-category:hover { color:#f0ffff; background:#203744; }
 #primary-navigation [aria-current] { background:#1b3d46; border-color:#3a6870; color:#bbf5eb; }
 #primary-navigation button[aria-expanded='true'] { background:#23444f; border-color:#56858c; color:#e2ffff; }
@@ -126,7 +147,8 @@ export const controlPanelStyles = `
 .navigation-object-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 #navigation-menu .navigation-object { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-width:0; min-height:43px; padding:9px 11px; border:1px solid #294451; border-radius:7px; background:#112633; color:#cfdee7; text-align:left; cursor:pointer; transition:background .15s,border-color .15s; }
 .navigation-object > span:first-child { display:grid; gap:3px; min-width:0; }
-.navigation-object strong { color:inherit; font-size:12px; font-weight:550; line-height:1.45; }
+.navigation-object strong { color:inherit; font-size:12px; font-weight:550; line-height:1.45; overflow-wrap:anywhere; }
+.navigation-object .navigation-object-english { color:#b1c9d6; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
 .navigation-object small { color:#7c9cac; font-size:10px; line-height:1.4; }
 .navigation-object .navigation-object-arrow { color:#597f8e; font-size:14px; flex:none; }
 #navigation-menu .navigation-object:hover { background:#1b3945; border-color:#507a85; }
@@ -220,7 +242,9 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
     }
   }
   function objectMarkup(item, showGroup) {
-    return `<button type="button" class="navigation-object" data-nav-object="${escapeHTML(item.id)}"><span><strong>${escapeHTML(item.title)}</strong>${showGroup ? `<small>${escapeHTML(item.group)}</small>` : ''}</span><span class="navigation-object-arrow" aria-hidden="true">${item.id === currentId ? '✓' : '↗'}</span></button>`;
+    const english = directEnglish[item.id] ?? (bilingualLabel(item.title) === item.title ? '' : englishNames(item.title));
+    const needsEnglish = english && !normalize(item.title).includes(normalize(english));
+    return `<button type="button" class="navigation-object" data-nav-object="${escapeHTML(item.id)}" title="${escapeHTML(bilingualLabel(item.title))}"><span><strong>${escapeHTML(item.title)}</strong>${needsEnglish ? `<span class="navigation-object-english" lang="en">${escapeHTML(english)}</span>` : ''}${showGroup ? `<small>${escapeHTML(item.group)}</small>` : ''}</span><span class="navigation-object-arrow" aria-hidden="true">${item.id === currentId ? '✓' : '↗'}</span></button>`;
   }
   function render() {
     const query = input.value.trim();
@@ -229,10 +253,10 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
     if (query) {
       const matches = findControlScenes(groups, query, direct);
       status.textContent = matches.length ? `${matches.length} 个匹配对象 · 搜索全部分类` : '没有找到匹配对象';
-      results.innerHTML = matches.length ? `<div class="navigation-object-grid">${matches.map(item => objectMarkup(item, true)).join('')}</div>` : '<div class="navigation-search-empty">试试「木卫二」「日食」「韦伯」或「深场」。</div>';
+      results.innerHTML = matches.length ? `<div class="navigation-object-grid">${matches.map(item => objectMarkup(item, true)).join('')}</div>` : '<div class="navigation-search-empty">试试「木卫二 / Europa」「日食 / Solar Eclipse」或「Webb」。</div>';
     } else {
-      status.textContent = '按名称或知识点查找，直接进入对应对象';
-      results.innerHTML = '<div class="navigation-search-empty">天体、卫星、航天器与天文实验<br>例如：木卫二、第三宇宙速度、哈勃深场</div>';
+      status.textContent = '支持中文和英文名称，直接进入对应对象';
+      results.innerHTML = '<div class="navigation-search-empty">天体、卫星、航天器与天文实验<br>例如：Europa、Lagrange、James Webb</div>';
     }
     results.scrollTop = 0;
     updateActive();

@@ -1,3 +1,4 @@
+import {annotateText} from './english-annotations.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {rng} from '../vendor/teardown/util.js';
@@ -528,15 +529,21 @@ export async function createView(
     const inside = Math.abs(projected.x) < .97 && Math.abs(projected.y) < .91 && projected.z <= 1 && projected.z >= -1;
     element.hidden = !inside;
     if (!inside) return;
-    if (message && element.textContent !== message) element.textContent = message;
+    if (message) annotateText(element, message);
     positionMarker(element, (1 + projected.x) * width / 2, (1 - projected.y) * height / 2, offsetX, offsetY);
   }
 
+  const labelSizes = new WeakMap();
   function positionMarker(element, x, y, offsetX, offsetY) {
-    const labelWidth = Array.from(element.textContent, (char) => char.charCodeAt(0) > 255 ? 11 : 6.5)
-      .reduce((sum, count) => sum + count, 14);
+    const key = `${width}:${height}:${element.textContent}`;
+    let bounds = labelSizes.get(element);
+    if (bounds?.key !== key) {
+      bounds = {key, width: element.offsetWidth, height: element.offsetHeight};
+      labelSizes.set(element, bounds);
+    }
+    const labelWidth = bounds.width;
     const safeX = T.MathUtils.clamp(offsetX, 4 - x, width - x - labelWidth - 4);
-    const safeY = T.MathUtils.clamp(offsetY, 5 - y, height - y - 24);
+    const safeY = T.MathUtils.clamp(offsetY, 5 - y, height - y - bounds.height - 5);
     element.style.setProperty('--marker-x', x + 'px');
     element.style.setProperty('--marker-y', y + 'px');
     element.style.setProperty('--offset-x', safeX + 'px');
@@ -690,7 +697,7 @@ export async function createView(
       if (!label) continue;
       label.hidden = !marker.visible || !show;
       if (label.hidden) continue;
-      if (marker.name && label.textContent !== marker.name) label.textContent = marker.name;
+      if (marker.name) annotateText(label, marker.name);
       if (marker.color) label.style.setProperty('--marker-color', marker.color);
       const offset = marker.offset ?? offsets[marker.id] ?? [9, -22];
       positionMarker(label, marker.x, marker.y, ...offset);

@@ -655,3 +655,13 @@ html.expanded-canvas, html.expanded-canvas body { overflow: hidden; }
   .global-simulation-controls .speed select { flex:1; width:0; min-width:0; font-size:10px; }
   .stage { scroll-margin-top:164px; }
 }
+
+/* English names accompany the Chinese terms without replacing the main copy. */
+.english-name { font-family:var(--sans); font-size:.85em; font-weight:400; color:#9bbecf; letter-spacing:0; overflow-wrap:anywhere; }
+.contextual-knowledge h2 .english-name { font-size:12px; }
+.contextual-knowledge-intro .english-name, .note .english-name { font-size:11px; }
+.position-marker { max-width:min(182px, calc(100% - 12px)); white-space:normal; overflow-wrap:anywhere; line-height:1.35; text-align:left; }
+.position-marker .marker-name { display:block; }
+.position-marker .marker-english { display:block; color:#b3cad7; font-size:9px; line-height:1.3; margin-top:1px; }
+.panel-head h2, .readouts dt, #object-views h2 { overflow-wrap:anywhere; min-width:0; }
+.panel-head { flex-wrap:wrap; }

@@ -1,3 +1,4 @@
+import {annotateText, bilingualLabel, installEnglishAnnotations} from './english-annotations.js';
 import {L2_DISTANCE, HALO_PERIOD, MOON_PERIOD, HUBBLE_ALTITUDE, HUBBLE_INCLINATION, HUBBLE_PERIOD, HUBBLE_SPEED, MINUTES_PER_DAY, EARTH_RADIUS, distance} from './dynamics.js';
 import {PARTS} from './webb.js';
 import {HUBBLE_PARTS} from './hubble.js';
@@ -596,6 +597,7 @@ const deepSpaceGallery = createDeepSpaceGallery(document, {
   },
 });
 byId('sky-catalog-license').textContent = STAR_CATALOG_LICENSE;
+installEnglishAnnotations(byId('app'));
 const panels = all('[data-panel]');
 const partButtons = all('[data-part]');
 const hubbleButtons = all('[data-hubble-part]');
@@ -628,7 +630,7 @@ const controlsInFullscreen = [
 });
 const write = (id, value) => {
   const element = byId(id);
-  if (element.textContent !== String(value)) element.textContent = value;
+  annotateText(element, value);
 };
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -800,7 +802,7 @@ function refreshStage() {
     : state.mode === 'hubble' ? '哈勃 · ' + (state.hubbleView === 'tube' ? '镜筒前端' : '外观全景')
     : closeMoon ? '月球 · ' + moonViews[state.moonView].title : flat ? '地球 · 等距圆柱投影' : '地球仪 · 昼夜光照';
   write('stage-name', name);
-  byId('stage-name').title = name;
+  byId('stage-name').title = bilingualLabel(name);
   byId('focus-back').hidden = focusHistory.length === 0;
   const drag = state.interaction === 'pan' ? '拖动平移 · ' : flat ? '' : '拖动旋转 · ';
   write('drag-help', deepSpace ? '滚动缩放 · 放大后拖动查看' : sky ? '拖动转向 · 滚动缩放' : drag + '滚动缩放' + (interactiveModel ? ' · 点击部件' : ''));

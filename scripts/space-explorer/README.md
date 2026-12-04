@@ -80,3 +80,9 @@ npx wrangler pages deploy tmp/space-explorer-cloudflare \
 两个托管地址需要同时更新：Cloudflare 上传验证通过后，再提交生成目录并推送 GitHub Pages。新环境可先 `wrangler pages project list` 确认当前登录账号已有该项目。回滚可在 Cloudflare Pages 的 Deployments 中恢复上一版，同时恢复 GitHub 发布提交。
 
 官方说明：[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/)、[Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)、[缓存响应头](https://developers.cloudflare.com/pages/configuration/headers/)。
+
+## 中英文天文术语
+
+`src/astronomy-terms-data.js` 统一维护天体、任务、部件和天文学概念的英文名称及中文别名，并保留术语来源。`english-annotations.js` 在显示层添加英文：中文名称和内部路由保持不变；同一段落中的重复术语只加注一次；已有英文不再重复添加。画布标记用中英两行，中文和英文都可以搜索导航。
+
+新增场景或专业名词时，先补充术语表。优先写完整名称，再加入实际使用的中文简称；不要把单字「日」「月」「星」作为通用匹配项。文字更新使用 `annotateText`，避免动画每一帧重复重建注释。浏览器验收命令为 `npm run test:space-explorer:english`，可通过 `SITE_URL` 指定预览地址。

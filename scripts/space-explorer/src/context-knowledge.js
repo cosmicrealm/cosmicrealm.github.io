@@ -1,3 +1,4 @@
+import {annotateText} from './english-annotations.js';
 import {PLANET_KNOWLEDGE} from './knowledge-planets.js';
 import {MOON_NEIGHBOR_KNOWLEDGE} from './knowledge-moons.js';
 import {SPACECRAFT_KNOWLEDGE} from './knowledge-spacecraft.js';
@@ -73,7 +74,7 @@ export function updateContextKnowledge(root, canonicalId, state = {}) {
   panel.dataset.knowledge = content.key;
   const write = (selector, text) => {
     const element = panel.querySelector(selector);
-    if (element.textContent !== text) element.textContent = text;
+    annotateText(element, text);
   };
   write('#context-knowledge-title', content.title);
   write('[data-context-kind]', content.kind);
