@@ -296,6 +296,7 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
       projected.copy(root.position).project(camera);
       return {
         id: item.id, name: item.label, color: item.color,
+        radiusPx: root.scale.x * width * camera.zoom / (camera.right - camera.left),
         x: (1 + projected.x) * width / 2,
         y: (1 - projected.y) * height / 2,
         visible: root.visible && !hiddenByHost && (!detail || current.item.id === item.id)

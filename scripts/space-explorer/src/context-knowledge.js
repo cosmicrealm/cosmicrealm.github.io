@@ -36,13 +36,27 @@ export function contextKnowledgeFor(canonicalId, state = {}) {
   return {...content, key, look};
 }
 
+// Each pair varies one factor in the existing scene. The full controls below
+// still support arbitrary values and should reflect the preset the reader tried.
+const experiments = {
+  lagrange: [['l1', '看 L1'], ['l2', '看 L2']],
+  ecliptic: [['pole', '从上方看'], ['edge', '沿平面看']],
+  'eclipse-lab': [['solar-total', '月球在近处'], ['solar-annular', '月球在远处']],
+  'solar-weather': [['spots', '追踪黑子'], ['flare', '回放耀斑'], ['wind', '跟随太阳风']],
+  'escape-speed': [['circular', '绕地一圈'], ['escape', '刚好逃逸']],
+  'solar-escape': [['departure', '离开地球'], ['lap', '绕日一圈后']],
+};
+
 // The introduction is visible by default, in the current object's own panel.
 export const contextKnowledgeMarkup = `
   <section id="context-knowledge" class="contextual-knowledge" aria-labelledby="context-knowledge-title" hidden>
     <div class="contextual-knowledge-heading"><span>天文小百科</span><span data-context-kind></span></div>
     <h2 id="context-knowledge-title"></h2>
     <p class="contextual-knowledge-intro" data-context-intro></p>
-    <p class="contextual-knowledge-look"><strong>看一看</strong><span data-context-look></span></p>
+    <div class="contextual-knowledge-look">
+      <strong data-context-prompt>看一看</strong><span data-context-look></span>
+      <div class="knowledge-actions" data-context-actions hidden></div>
+    </div>
     <a class="contextual-knowledge-source" data-context-source target="_blank" rel="noopener noreferrer">资料来源</a>
   </section>`;
 
@@ -55,9 +69,20 @@ export const contextKnowledgeStyles = `
   .contextual-knowledge-intro { margin:0; color:#cad9e5; font-size:13px; line-height:1.85; }
   .contextual-knowledge-look { display:grid; gap:3px; margin:12px 0 10px; padding:9px 10px; border-left:2px solid #80c8c2; background:#a7d7e009; color:#a9cbd5; font-size:12px; line-height:1.75; }
   .contextual-knowledge-look strong { font-size:11px; font-weight:650; color:#b8e5df; }
+  .knowledge-actions { display:flex; flex-wrap:wrap; gap:6px; margin:5px 0 1px; }
+  .knowledge-actions .action { flex:auto; border-color:#41757b; min-height:34px; font-size:12px; padding:5px 8px; color:#b1f3e7; background:#14353e; }
+  .knowledge-actions .action:hover { border-color:var(--cyan); background:#1b4851; }
   .contextual-knowledge-source { display:inline-block; color:#8fb9c9; font-size:10px; line-height:1.6; text-underline-offset:3px; }
   .contextual-knowledge-source:focus-visible { outline:2px solid #83d3d7; outline-offset:3px; }
   @media (max-width:720px) { .contextual-knowledge { padding:12px; } }
+  @media (min-width:721px) and (max-height:870px) {
+    .contextual-knowledge[data-object="system"] { display:grid; grid-template-columns:1fr auto; align-items:center; padding:11px 12px; margin-bottom:10px; }
+    [data-object="system"] .contextual-knowledge-heading, [data-object="system"] [data-context-prompt] { display:none; }
+    [data-object="system"] .contextual-knowledge-source { grid-area:1 / 2; margin-bottom:8px; }
+    [data-object="system"] .contextual-knowledge-source .english-name { display:none; }
+    [data-object="system"] .contextual-knowledge-intro, [data-object="system"] .contextual-knowledge-look { grid-column:1/-1; line-height:1.6; }
+    [data-object="system"] .contextual-knowledge-look { margin:8px 0 0; padding:6px 9px; }
+  }
 `;
 
 export function updateContextKnowledge(root, canonicalId, state = {}) {
@@ -80,6 +105,21 @@ export function updateContextKnowledge(root, canonicalId, state = {}) {
   write('[data-context-kind]', content.kind);
   write('[data-context-intro]', content.intro);
   write('[data-context-look]', content.look);
+  const actions = panel.querySelector('[data-context-actions]');
+  if (actions.dataset.key !== content.key) {
+    actions.dataset.key = content.key;
+    const presets = experiments[content.key] ?? [];
+    actions.hidden = presets.length === 0;
+    write('[data-context-prompt]', actions.hidden ? '看一看' : '动手试试');
+    actions.replaceChildren(...presets.map(([preset, label]) => {
+      const button = panel.ownerDocument.createElement('button');
+      button.type = 'button';
+      button.className = 'action';
+      button.dataset.demo = preset;
+      button.textContent = label;
+      return button;
+    }));
+  }
   write('[data-context-source]', content.sourceLabel + ' ↗');
   panel.querySelector('[data-context-source]').href = content.source;
   return true;

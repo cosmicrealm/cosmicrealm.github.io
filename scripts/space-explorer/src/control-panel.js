@@ -95,6 +95,7 @@ export function navigationMarkup(groups = [], direct = []) {
         return `<label class="navigation-category" style="--category-width:${categoryWidths[group.id] ?? 140}px"><span aria-hidden="true">${navigationCaption(group.shortTitle || group.title, english)}</span><span class="navigation-chevron" aria-hidden="true">⌄</span><select data-nav-group="${escapeHTML(group.id)}" aria-label="${escapeHTML(accessibleTitle)}" title="${escapeHTML(accessibleTitle)}"><option value="" disabled>${escapeHTML(accessibleTitle)}</option>${categoryOptions(group)}</select></label>`;
       }).join('')}
     </div>
+    <button type="button" id="nav-more" aria-label="显示后面的分类" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="m5.5 3 5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button type="button" id="nav-search-toggle" aria-label="搜索天体、实验和航天器" title="搜索天体、实验和航天器" aria-controls="navigation-menu" aria-haspopup="dialog" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>搜索</span></button>
   </nav>
   <section id="navigation-menu" role="dialog" aria-modal="false" aria-labelledby="navigation-menu-title" hidden>
@@ -125,6 +126,8 @@ export const controlPanelStyles = `
 #primary-navigation .navigation-category select { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; opacity:0; cursor:pointer; }
 #primary-navigation .navigation-category option, #primary-navigation .navigation-category optgroup { color:#dceaf2; background:#112331; }
 .navigation-chevron { color:#809cac; font-size:14px; }
+#primary-navigation #nav-more { width:30px; padding:0; color:#a0d1dd; background:#152a38; }
+#nav-more[data-end="true"] svg { transform:rotate(180deg); }
 #primary-navigation #nav-search-toggle { gap:6px; padding-inline:10px; color:#b4ceda; border-color:#2d4857; background:#142733; }
 #navigation-menu { position:absolute; z-index:30; top:calc(100% + 9px); right:0; width:min(570px,calc(100vw - 28px)); max-height:min(620px,calc(100dvh - 180px)); display:flex; flex-direction:column; padding:18px; overflow:hidden; border:1px solid #426572; border-radius:13px; background:linear-gradient(140deg,#152b38,#0c1a26 70%); box-shadow:0 22px 65px #0009,0 0 0 1px #6c9eac0d inset; color:#d5e7ee; text-align:left; }
 #navigation-menu[hidden] { display:none; }
@@ -193,6 +196,10 @@ export const controlPanelStyles = `
  .control-panel .single-control { grid-template-columns:minmax(62px,.30fr) minmax(0,1fr); }
  .fullscreen-panel:has(.control-panel) { right:9px; width:calc(100% - 18px); }
 }
+@media (max-width:355px) {
+  #primary-navigation .navigation-direct { min-width:88px; padding-inline:5px; font-size:11px; }
+  #primary-navigation { gap:4px; }
+}
 @media (max-height:480px) {
  #navigation-menu { max-height:calc(100dvh - 135px); padding:11px; }
  .navigation-menu-header { margin-bottom:8px; }
@@ -209,6 +216,7 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
   if (installedPanels.has(nav)) return installedPanels.get(nav);
   const doc = nav.ownerDocument;
   const strip = nav.querySelector('.navigation-strip');
+  const more = nav.querySelector('#nav-more');
   const input = menu.querySelector('#control-scene-search');
   const results = menu.querySelector('#control-search-results');
   const title = menu.querySelector('#navigation-menu-title');
@@ -227,6 +235,24 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
     const itemRect = node.getBoundingClientRect(), stripRect = strip.getBoundingClientRect();
     if (itemRect.left < stripRect.left) strip.scrollLeft -= stripRect.left - itemRect.left + 6;
     else if (itemRect.right > stripRect.right) strip.scrollLeft += itemRect.right - stripRect.right + 6;
+  }
+  function updateOverflow() {
+    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
+    const available = nav.clientWidth - searchToggle.offsetWidth - gap;
+    // Reserve a slot only when the strip would overflow even without the arrow.
+    more.hidden = strip.scrollWidth <= available + 1;
+    const end = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
+    more.dataset.end = String(end);
+    more.setAttribute('aria-label', end ? '回到首个分类' : '显示后面的分类');
+  }
+  new ResizeObserver(updateOverflow).observe(nav);
+  strip.addEventListener('scroll', updateOverflow, {passive:true});
+  function advanceStrip() {
+    const bounds = strip.getBoundingClientRect();
+    const next = [...strip.querySelectorAll('.navigation-category, .navigation-direct')]
+      .find(node => node.getBoundingClientRect().right > bounds.right + 1);
+    if (!next) strip.scrollLeft = 0;
+    else strip.scrollLeft += next.getBoundingClientRect().left - bounds.left;
   }
   function updateActive() {
     const groupId = byId.get(currentId)?.groupId;
@@ -287,6 +313,7 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
   nav.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !nav.contains(button)) return;
+    if (button === more) { close(); advanceStrip(); return; }
     if (button.dataset.navDirect) { returnFocus = button; go(button.dataset.navDirect); return; }
     const id = button === searchToggle ? 'search' : '';
     if (!id) return;
@@ -311,7 +338,7 @@ export function installControlPanel(root, {groups = [], direct = [], onNavigate 
     if (event.isComposing || event.target.tagName === 'SELECT') return;
     const button = event.target.closest('button');
     if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
-      const controls = [...nav.querySelectorAll('button, select')];
+      const controls = [...nav.querySelectorAll('button:not([hidden]), select')];
       const index = controls.indexOf(button);
       if (index < 0) return;
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? controls.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + controls.length) % controls.length;

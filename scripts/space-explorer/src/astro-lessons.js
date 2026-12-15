@@ -349,6 +349,8 @@ function makeLagrangeScene(maps, glyph) {
       if (label.id === 'l1' || label.id === 'l2' || !label.id.startsWith('l')) continue;
       label.sprite.visible = !local;
     }
+    labels.find(label => label.id === 'sun').radius = sun.group.scale.x;
+    labels.find(label => label.id === 'earth').radius = earth.scale.x;
     return {point: LAGRANGE_POINTS.find(({id}) => id === point) ?? null, local, trueScale};
   }
 
@@ -581,10 +583,10 @@ export function createAstroLessons(renderer, canvas, maps, onPoint) {
         label.sprite.scale.setScalar((selected ? 33 : 25) * projectedUnit);
       }
       renderer.render(currentScene.scene, camera);
-      markers = currentScene.labels.map(({id, name, color, sprite}) => {
+      markers = currentScene.labels.map(({id, name, color, sprite, radius}) => {
         projected.copy(sprite.position).project(camera);
         return {
-          id, name, color,
+          id, name, color, radiusPx:(radius ?? (id === 'earth' ? 1 : 0)) / projectedUnit,
           x: (projected.x + 1) * width / 2,
           y: (1 - projected.y) * height / 2,
           visible: sprite.visible && Math.abs(projected.x) < .96 && Math.abs(projected.y) < .93

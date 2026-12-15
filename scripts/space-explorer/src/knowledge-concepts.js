@@ -2,8 +2,8 @@
 export const CONCEPT_KNOWLEDGE = {
   system: {
     title: '太阳系', kind: '我们的星际家园',
-    intro: '太阳系是太阳和受它引力束缚的天体组成的大家庭，包括八大行星、矮行星、卫星、小行星和彗星。太阳是一颗恒星，会自己发光；行星绕太阳运行，天然卫星则围绕行星等天体运行。',
-    look: '播放轨道运动，再切换两种比例，比较天体大小与彼此的距离。',
+    intro: '太阳的引力让八颗行星、矮行星、小行星和彗星围绕它运行。行星还可以拥有自己的卫星，比如地球身边的月球。',
+    look: '点播放，看水星和地球谁先绕完一圈。切到真实比例，看看它们相隔多远。',
     source: 'https://science.nasa.gov/solar-system/solar-system-facts/', sourceLabel: 'NASA · 太阳系',
   },
   'sun-earth': {
@@ -39,13 +39,13 @@ export const CONCEPT_KNOWLEDGE = {
   lagrange: {
     title: '什么是拉格朗日点？', kind: '天文实验',
     intro: '在理想的日地模型中，有五个位置能让小物体与太阳、地球保持相对位置，一起绕行。这里的引力没有消失，而是恰好支持这种同步运动。L1 在太阳与地球之间，L2 在地球背向太阳的一侧；航天器在它们附近仍需修正轨道。',
-    look: '选择 L1–L5，对照太阳、地球和韦伯的位置，比较各点的分布。',
+    look: '比较 L1 和 L2，哪个在太阳和地球之间？哪个靠近韦伯的轨道？',
     source: 'https://science.nasa.gov/resource/what-is-a-lagrange-point/', sourceLabel: 'NASA · 拉格朗日点',
   },
   ecliptic: {
     title: '什么是黄道面？', kind: '天文实验',
     intro: '把地球绕太阳的轨道想成画在一张无限延伸的纸上，这张假想的平面就是黄道面。天文学家常用它作参考，描述其他天体轨道倾斜了多少。它是一个几何基准，并不是太空中真的存在一张薄膜。',
-    look: '切到侧视角，比较水星轨道与蓝色参考平面之间的夹角。',
+    look: '从上方看，轨道似乎都在同一平面。沿着黄道面看，水星轨道倾斜了多少？',
     source: 'https://ssd.jpl.nasa.gov/glossary/ecliptic_plane.html', sourceLabel: 'NASA / JPL · 黄道面',
   },
   'solar-weather': {
@@ -57,19 +57,19 @@ export const CONCEPT_KNOWLEDGE = {
   'eclipse-lab': {
     title: '日食与月食', kind: '天文实验',
     intro: '日食是月球挡住太阳，让影子落到地球上；月食是月球进入地球的影子。月球轨道相对黄道面倾斜约 5°，所以不是每次新月、满月都会发生食。三者还要在轨道交点附近排成合适的直线。',
-    look: '比较新月和满月，再调整轨道倾角、交点与地月距离。',
+    look: '保持新月和三者对齐，只改变地月距离。观察右上角，什么时候会露出一圈亮边？',
     source: 'https://science.nasa.gov/eclipses/geometry/', sourceLabel: 'NASA · 日月食的原理',
   },
   'escape-speed': {
     title: '什么是宇宙速度？', kind: '轨道与逃逸实验',
     intro: '第一宇宙速度描述贴近地面的圆轨道速度，第二宇宙速度描述摆脱地球引力束缚的速度，第三宇宙速度则讨论从地球出发逃离太阳的束缚。它们对应不同目标；实际所需速度还与发射高度、方向等条件有关。',
-    look: '保持同一发射高度，改变初速，比较落回、绕行和逃逸三种轨迹。',
+    look: '从同一高度水平出发。增大初速后，轨迹还会回到起点吗？',
     source: 'https://www.cnsa.gov.cn/n6758968/n6758973/c6771764/content.html', sourceLabel: '国家航天局 · 航天飞行速度',
   },
   'solar-escape': {
     title: '逃离地球，不等于逃离太阳', kind: '第二、第三宇宙速度',
     intro: '探测器离开地球时，还带着地球绕太阳运动的速度。即使摆脱地球束缚，它仍可能沿闭合轨道绕太阳运行。要继续逃离太阳，还需要合适方向上的额外速度；本实验用理想条件对比这两种结果。',
-    look: '同时播放两条轨迹：蓝色探测器继续绕日，金色探测器向外远去。',
+    look: '两者都离开了地球。等蓝色探测器绕日一圈，金色探测器到了哪里？',
     source: 'https://science.nasa.gov/learn/basics-of-space-flight/chapter14-1/', sourceLabel: 'NASA · 从地球飞向深空',
   },
 };

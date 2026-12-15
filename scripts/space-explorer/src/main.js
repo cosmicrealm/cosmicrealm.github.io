@@ -14,6 +14,7 @@ import {createView} from './view.js';
 import {viewerMarkup, panelMarkup, galleryStyles, createDeepSpaceGallery} from './deep-space-gallery.js';
 import {DEEP_SPACE_IMAGES} from './deep-space-data.js';
 import {controlPanelStyles, navigationMarkup, installControlPanel} from './control-panel.js';
+import {comparisonMarkup, installComparison} from './body-comparison.js';
 import {contextKnowledgeMarkup, contextKnowledgeStyles, updateContextKnowledge} from './context-knowledge.js';
 import {LOCAL_SKY_MARKERS} from './local-sky.js';
 import {SKY_SOURCES} from './local-sky-data.js';
@@ -59,10 +60,14 @@ ${controlPanelStyles}
 ${contextKnowledgeStyles}</style>
 <main class="shell">
   <header class="masthead">
-    <div>
-      <p class="identity">三维天文实验室</p>
+    <div class="brand">
+      <svg viewBox="0 0 44 38" aria-hidden="true" fill="none">
+        <circle cx="22" cy="19" r="12" stroke="#7cdfdf" stroke-width="1.6"/>
+        <ellipse cx="22" cy="19" rx="22" ry="6" transform="rotate(-31 22 19)" stroke="#eac182" stroke-width="1.4"/>
+        <circle cx="40" cy="7" r="2.4" fill="#ffda98"/>
+      </svg>
       <h1>太空探索</h1>
-      <p class="lead">从地球上的一个地点出发，在同一张画布里探索轨道、太阳活动和深空任务。</p>
+      <span lang="en">Space Explorer</span>
     </div>
     <a class="site-return" href="/projects/" aria-label="返回网站项目列表">← 全部项目</a>
   </header>
@@ -108,9 +113,10 @@ ${contextKnowledgeStyles}</style>
           <button type="button" class="action glass" id="fullscreen" aria-pressed="false">全屏</button>
         </div>
       </div>
-      <div id="canvas-fact" class="canvas-fact" aria-live="polite" hidden>
-        <strong id="canvas-fact-title"></strong><span id="canvas-fact-text"></span>
-      </div>
+      <details id="canvas-fact" class="canvas-fact" hidden>
+        <summary><strong id="canvas-fact-title"></strong></summary>
+        <span id="canvas-fact-text"></span>
+      </details>
       <div class="scene-film" id="solar-film" hidden>
         <video id="solar-video" muted playsinline preload="auto" aria-label="太阳观测回放"></video>
         <p id="solar-video-error" role="status" hidden>回放暂时无法解码，可切回教学模拟。</p>
@@ -167,6 +173,7 @@ ${contextKnowledgeStyles}</style>
       <div class="stage-bottom">
         <div class="stage-guidance">
           <output class="sync-chip" id="sync-chip" hidden aria-live="off"></output>
+          <span id="scale-hint" data-english-skip hidden></span>
           <span class="drag-help" id="drag-help">拖动旋转 · 滚动缩放 · 点击部件</span>
           <a class="backdrop-credit" href="${spaceBackdropSource}" target="_blank" rel="noopener noreferrer">银河 · ${spaceBackdropCredit}</a>
         </div>
@@ -174,6 +181,11 @@ ${contextKnowledgeStyles}</style>
         <div class="canvas-actions" aria-label="画布操作">
           <button type="button" class="action glass" id="sky-locate" aria-describedby="sky-ip-note" hidden>IP 定位</button>
           <button type="button" class="action glass" id="sky-photo" disabled hidden>拍照</button>
+          <select id="markers" aria-label="画布标注" hidden>
+            <option value="bilingual">双语标注</option>
+            <option value="zh">中文标注</option>
+            <option value="off">隐藏标注</option>
+          </select>
           <button type="button" class="action glass" id="canvas-pan" aria-pressed="false">平移</button>
           <button type="button" class="action glass" id="canvas-zoom-out" aria-label="缩小">−</button>
           <button type="button" class="action glass" id="canvas-zoom-in" aria-label="放大">＋</button>
@@ -199,6 +211,7 @@ ${contextKnowledgeStyles}</style>
     <aside class="inspector control-panel" aria-label="当前对象的控制与知识">
       <section id="object-views" aria-label="当前对象的视图" hidden></section>
       ${contextKnowledgeMarkup}
+      ${comparisonMarkup}
       <section class="sync-info" id="sync-info" aria-label="当前时间与数据来源" hidden>
         <div class="panel-head"><h2>当前时刻</h2><button type="button" class="action subtle" id="sync-revert">恢复教学状态</button></div>
         <time id="sync-time"></time>
@@ -307,7 +320,6 @@ ${contextKnowledgeStyles}</style>
         <p class="note object-note" id="solar-planet-info" hidden></p>
         <a class="source-link" id="solar-object-source" target="_blank" rel="noopener noreferrer" hidden>资料来源</a>
         <p class="note object-note" id="neighborhood-info" hidden></p>
-        <label class="toggle" id="markers-field"><input id="markers" type="checkbox" checked>显示天体和望远镜的位置标记</label>
         <div class="legend" id="orbit-legend">
           <span id="key-webb"><i style="--key:#ecc17a"></i>韦布 · 约 168 天</span>
           <span id="key-moon"><i style="--key:#72cbd6"></i>月球 · 约 27.3 天</span>
@@ -568,6 +580,9 @@ ${contextKnowledgeStyles}</style>
   <footer class="footer">
     <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">开源许可与素材署名</a>
     <span>按公布参数模拟轨道与尺度。拆解间距用于观察。</span>
+    <details class="references">
+      <summary>数据来源与模型资料</summary>
+      <div>
     <a href="https://science.nasa.gov/3d-resources/james-webb-space-telescope-a/" target="_blank" rel="noopener noreferrer">韦布模型 · NASA / Christopher R. Meaney</a>
     <a href="https://science.nasa.gov/3d-resources/hubble-space-telescope-a/" target="_blank" rel="noopener noreferrer">哈勃模型 · NASA / DigitalSpace</a>
     <a href="https://science.nasa.gov/mission/hubble/observatory/design/" target="_blank" rel="noopener noreferrer">哈勃构造 · NASA</a>
@@ -579,15 +594,29 @@ ${contextKnowledgeStyles}</style>
     <a href="${spaceBackdropSource}" target="_blank" rel="noopener noreferrer">银河背景 · ${spaceBackdropCredit}</a>
     <a href="${spaceBackdropLicense}" target="_blank" rel="noopener noreferrer">背景许可 · CC BY 4.0（已缩放）</a>
     <a href="${solarSystemSource}" target="_blank" rel="noopener noreferrer">行星参数</a>
+    <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener noreferrer">平均半径与公转周期 · JPL</a>
+    <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener noreferrer">轨道半长轴 · JPL</a>
+    <a href="https://ssd.jpl.nasa.gov/astro_par.html" target="_blank" rel="noopener noreferrer">光速与天文单位 · JPL</a>
     ${[...NEIGHBORHOOD_SOURCES, ...GIANT_MOON_SOURCES, ...MISSION_SOURCES].map(({title, href}) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>`).join('')}
 
     <a href="https://science.nasa.gov/blogs/the-sun-spot/2023/09/26/layers-of-the-sun/" target="_blank" rel="noopener noreferrer">太阳结构 · NASA</a>
+      </div>
+    </details>
   </footer>
 </main>`;
 
 const byId = (id) => document.getElementById(id);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const stage = document.querySelector('.stage');
+// Preserve an explicit open/close choice until the canvas changes size class.
+let compactCanvas;
+new ResizeObserver(([entry]) => {
+  const compact = entry.contentRect.width < 690;
+  if (compact === compactCanvas) return;
+  compactCanvas = compact;
+  stage.classList.toggle('compact-canvas', compact);
+  byId('canvas-fact').open = !compact;
+}).observe(stage);
 const deepSpaceGallery = createDeepSpaceGallery(document, {
   onSelect(id) {
     if (state.mode !== 'observe' || !isDeepFieldObservation()) return;
@@ -598,6 +627,7 @@ const deepSpaceGallery = createDeepSpaceGallery(document, {
 });
 byId('sky-catalog-license').textContent = STAR_CATALOG_LICENSE;
 installEnglishAnnotations(byId('app'));
+const updateComparison = installComparison(byId('body-comparison'));
 const panels = all('[data-panel]');
 const partButtons = all('[data-part]');
 const hubbleButtons = all('[data-hubble-part]');
@@ -664,7 +694,10 @@ const state = {
 };
 let view;
 const focusHistory = [];
-const controlPanel = installControlPanel(document, {groups: LOCATION_GROUPS, direct: DIRECT_LOCATIONS, onNavigate: navigateTo});
+const controlPanel = installControlPanel(document, {groups: LOCATION_GROUPS, direct: DIRECT_LOCATIONS, onNavigate(id) {
+  navigateTo(id);
+  revealCanvas();
+}});
 const video = byId('solar-video');
 let solarPreviewSeen = false;
 let currentMissionEvents = [];
@@ -805,7 +838,14 @@ function refreshStage() {
   byId('stage-name').title = bilingualLabel(name);
   byId('focus-back').hidden = focusHistory.length === 0;
   const drag = state.interaction === 'pan' ? '拖动平移 · ' : flat ? '' : '拖动旋转 · ';
-  write('drag-help', deepSpace ? '滚动缩放 · 放大后拖动查看' : sky ? '拖动转向 · 滚动缩放' : drag + '滚动缩放' + (interactiveModel ? ' · 点击部件' : ''));
+  const markers = byId('markers');
+  markers.hidden = !(orbit && !film || ['lesson', 'kuiper', 'mission', 'expedition'].includes(state.mode));
+  stage.dataset.labels = markers.hidden ? 'bilingual' : markers.value;
+  state.markers = stage.dataset.labels !== 'off';
+  const scaleHint = byId('scale-hint');
+  scaleHint.hidden = state.focus !== 'system';
+  scaleHint.textContent = real ? '间距和直径同比例，圆点只标位置' : '间距已压缩，天体已放大';
+  write('drag-help', deepSpace ? '滚动缩放 · 放大后拖动查看' : sky ? '拖动转向 · 滚动缩放' : drag + '滚动缩放' + (interactiveModel ? ' · 点击部件' : state.focus === 'system' && state.markers ? ' · 点名称进入近景' : ''));
   for (const id of ['drag-help', 'canvas-pan', 'canvas-zoom-out', 'canvas-zoom-in']) byId(id).hidden = !hasCamera;
   byId('canvas-pan').hidden = !hasCamera || sky || deepSpace;
   deepSpaceGallery.setTelescope(isDeepFieldObservation() ? observatoryNames[state.observer] : null);
@@ -835,11 +875,10 @@ function refreshStage() {
   byId('ecliptic-camera').value = state.solarPlaneView;
   byId('giant-moon-controls').hidden = !giants;
   byId('solar-weather-controls').hidden = !weather;
-  byId('markers-field').hidden = weather;
   byId('scale-note').hidden = weather;
   byId('deep-readouts').hidden = !localOrbit || low || displaySizes;
   byId('low-readouts').hidden = !low;
-  byId('solar-readouts').hidden = !displaySizes;
+  byId('solar-readouts').hidden = !displaySizes || solar;
   byId('orbit-legend').hidden = !localOrbit;
   byId('key-webb').hidden = low || state.crop === 'moon';
   byId('key-moon').hidden = low;
@@ -904,6 +943,7 @@ function refreshStage() {
   controlPanel.refresh(state, owner);
   refreshObjectViews(owner);
   updateContextKnowledge(document, owner, state);
+  updateComparison(state.mode === 'observe' ? 'observe' : owner);
 }
 
 function updateModelStatus(record) {
@@ -948,6 +988,16 @@ function refreshObjectViews(owner) {
     selected = state.observer + (isDeepFieldObservation() ? '-deep-space' : '-observe');
   }
   region.querySelectorAll('[data-object-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.objectView === selected)));
+}
+
+function revealCanvas() {
+  if (expanded) {
+    if (drawerOpen) setFullscreenPanel(false);
+    return;
+  }
+  if (stage.getBoundingClientRect().top < globalToolbar.getBoundingClientRect().bottom) {
+    stage.scrollIntoView({block:'start', behavior:'instant'});
+  }
 }
 
 function navigateTo(id, remember = true) {
@@ -995,6 +1045,9 @@ function navigateTo(id, remember = true) {
   refreshClock();
   setupDiscovery();
   refreshStage();
+  // A new object should not inherit a scrolled-down panel from the last scene.
+  document.querySelector('.inspector').scrollTop = 0;
+  byId('fullscreen-panel').scrollTop = 0;
 }
 
 function focusHome() {
@@ -1927,16 +1980,18 @@ byId('mission-view').addEventListener('change', event => {
 });
 byId('discovery-progress').addEventListener('input', event => seekDiscovery(Number(event.target.value) / 1000));
 function resetEclipsePreset() { byId('eclipse-preset').value = 'custom'; }
-byId('eclipse-preset').addEventListener('change', event => {
-  const preset = ECLIPSE_PRESETS.find(item => item.id === event.target.value);
+function applyEclipsePreset(id) {
+  const preset = ECLIPSE_PRESETS.find(item => item.id === id);
   if (!preset) return;
+  byId('eclipse-preset').value = id;
   Object.assign(state, preset.state, {lessonPlaying: false});
   byId('eclipse-distance').value = state.eclipseDistanceKm;
   byId('eclipse-node').value = state.eclipseNodeDeg;
   byId('eclipse-alignment').value = state.eclipseAlignment;
   toggle(all('[data-eclipse-tilt]'), 'eclipseTilt', String(state.eclipseTilt));
   refreshDiscovery();
-});
+}
+byId('eclipse-preset').addEventListener('change', event => applyEclipsePreset(event.target.value));
 byId('eclipse-distance').addEventListener('input', event => {
   state.eclipseDistanceKm = Number(event.target.value); resetEclipsePreset(); refreshDiscovery();
 });
@@ -1982,10 +2037,12 @@ video.addEventListener('error', () => {
   byId('solar-video-error').hidden = false;
   updateFullscreenPlayback();
 });
-byId('ecliptic-camera').addEventListener('change', event => {
-  state.solarPlaneView = event.target.value;
+function setEclipticCamera(id) {
+  state.solarPlaneView = id;
+  byId('ecliptic-camera').value = id;
   view?.reset(state);
-});
+}
+byId('ecliptic-camera').addEventListener('change', event => setEclipticCamera(event.target.value));
 for (const [id, property] of Object.entries(solarWeatherInputs)) {
   byId(id).addEventListener('change', event => { state[property] = event.target.checked; });
 }
@@ -1994,11 +2051,28 @@ byId('escape-camera').addEventListener('change', event => {
   view?.reset(state);
 });
 byId('escape-progress').addEventListener('input', event => seekEscape(Number(event.target.value) / 1000));
-all('[data-escape-jump]').forEach(button => button.addEventListener('click', () => {
+function jumpToEscape(id) {
   state.escapeCamera = 'auto';
   byId('escape-camera').value = 'auto';
-  seekEscape(escapeSnapshots[button.dataset.escapeJump]);
-}));
+  seekEscape(escapeSnapshots[id]);
+}
+all('[data-escape-jump]').forEach(button => button.addEventListener('click', () => jumpToEscape(button.dataset.escapeJump)));
+byId('context-knowledge').addEventListener('click', event => {
+  const preset = event.target.closest('button[data-demo]')?.dataset.demo;
+  if (!preset) return;
+  if (isEclipseLab()) {
+    applyEclipsePreset(preset);
+    view?.reset(state);
+  } else if (isSpeedExperiment()) {
+    changeLaunch(earthLaunchPreset(preset, state.lessonAltitude), state.lessonAltitude, preset);
+    state.lessonPlaying = true;
+    updateFullscreenPlayback();
+  } else if (isEscapeComparison()) jumpToEscape(preset);
+  else if (inSolarWeather()) setSolarMode('simulation', preset, true);
+  else if (state.showEcliptic) setEclipticCamera(preset);
+  else if (state.lesson === 'lagrange') setLagrangePoint(preset);
+  revealCanvas();
+});
 byId('lagrange-point').addEventListener('change', event => setLagrangePoint(event.target.value));
 byId('launch-altitude').addEventListener('input', event => {
   const altitude = Number(event.target.value);
@@ -2061,7 +2135,8 @@ byId('layer').addEventListener('change', (event) => {
   state.layer = event.target.value;
   if (state.isolate) view?.reset(state, state.bodyView);
 });
-for (const input of ['clouds', 'grid', 'markers']) {
+byId('markers').addEventListener('change', refreshStage);
+for (const input of ['clouds', 'grid']) {
   byId(input).addEventListener('change', (event) => { state[input] = event.target.checked; });
 }
 byId('longitude').addEventListener('input', (event) => {

@@ -34,49 +34,6 @@ function orbitGuide(at, period, color, opacity) {
   return new T.LineLoop(geometry, material);
 }
 
-function labelWidth(name) {
-  return Array.from(name, char => char.charCodeAt(0) > 255 ? 11 : 6.5)
-    .reduce((width, characterWidth) => width + characterWidth, 14);
-}
-
-function labelBounds(marker, offset, width, height) {
-  const size = labelWidth(marker.name);
-  const x = T.MathUtils.clamp(marker.x + offset[0], 4, width - size - 4);
-  const y = T.MathUtils.clamp(marker.y + offset[1], 5, height - 24);
-  return {x, y, width: size, height: 23};
-}
-
-function overlap(a, b) {
-  return Math.max(0, Math.min(a.x + a.width + 3, b.x + b.width) - Math.max(a.x - 3, b.x))
-    * Math.max(0, Math.min(a.y + a.height + 3, b.y + b.height) - Math.max(a.y - 3, b.y));
-}
-
-function placeLabel(marker, obstacles, width, height, retained) {
-  const size = labelWidth(marker.name);
-  const left = -size - 8;
-  const horizontal = [8, left, -size / 2, 27, left - 19, 54, left - 46];
-  const vertical = [-28, 9, -51, 33, -75, 57, -98, 80];
-  const candidates = vertical.flatMap(y => horizontal.map(x => [x, y]));
-  if (retained) candidates.unshift(retained);
-  let chosen;
-  let smallest = Infinity;
-  for (const offset of candidates) {
-    const rect = labelBounds(marker, offset, width, height);
-    const offsetX = rect.x - marker.x;
-    const offsetY = rect.y - marker.y;
-    const edge = Math.max(0, 52 - rect.y) + Math.max(0, rect.y + rect.height - (height - 54));
-    const conflict = obstacles.reduce((cost, other) => cost + overlap(rect, other), 0);
-    const shift = Math.hypot(offsetX + size / 2, offsetY + 9);
-    const retention = retained ? Math.hypot(offsetX - retained[0], offsetY - retained[1]) * .18 : 0;
-    const score = conflict * 2 + shift * .85 + edge * 13 + retention;
-    if (score >= smallest) continue;
-    smallest = score;
-    chosen = {rect, offset: [offsetX, offsetY]};
-  }
-  obstacles.push(chosen.rect);
-  return chosen.offset;
-}
-
 export function createSolarCompanions(scene) {
   const sphere = new T.SphereGeometry(1, 14, 10);
   const groups = {earth: new T.Group(), jupiter: new T.Group(), saturn: new T.Group()};
@@ -124,15 +81,11 @@ export function createSolarCompanions(scene) {
     'overview-saturnian': byId.get('titan'),
   };
   const anchor = new T.Vector3();
-  const retained = new Map();
   let currentScale = false;
-  let currentFocus = 'all';
   let currentPositions = null;
 
   function update({days = 0, trueScale, focus, earth, jupiter, saturn, livePositions = null}) {
-    if (currentScale !== trueScale || currentFocus !== focus || Boolean(currentPositions) !== Boolean(livePositions)) retained.clear();
     currentScale = trueScale;
-    currentFocus = focus;
     currentPositions = livePositions;
     for (const [id, center] of Object.entries({earth, jupiter, saturn})) {
       groups[id].visible = focus === 'all' || focus === id;
@@ -160,17 +113,13 @@ export function createSolarCompanions(scene) {
     };
   }
 
-  function markers(camera, width, height, existing = []) {
+  function markers(camera, width, height) {
     const worldPerPixel = (camera.right - camera.left) / (width * camera.zoom);
     for (const item of items) {
       item.line.visible = !currentPositions?.[item.id]
         && (!currentScale || item.distanceKm / SUN_DISTANCE >= worldPerPixel * 4);
       if (!currentScale) item.point.scale.setScalar(Math.max(item.illustratedRadius, worldPerPixel * 1.75));
     }
-    const obstacles = existing.filter(marker => marker.visible).flatMap(marker => [
-      labelBounds(marker, marker.offset ?? [9, -22], width, height),
-      {x: marker.x - 5, y: marker.y - 5, width: 10, height: 10},
-    ]);
     return SOLAR_COMPANION_MARKERS.map(({id, name, color}) => {
       const source = sourcesByMarker[id];
       const group = groups[groupsByTarget[id]];
@@ -179,12 +128,7 @@ export function createSolarCompanions(scene) {
       const resolved = Math.hypot(point.x - center.x, point.y - center.y) >= (id === 'overview-hubble' ? 7 : 11);
       const visible = group.visible && point.visible && (!currentScale || resolved);
       const fallbackName = id === 'overview-webb' ? '韦布 · L2 示意' : id === 'overview-hubble' ? '哈勃 · 示意' : name;
-      const marker = {id, name: currentPositions && !currentPositions[id] ? fallbackName : name, color, ...point, visible};
-      if (visible) {
-        marker.offset = placeLabel(marker, obstacles, width, height, retained.get(id));
-        retained.set(id, marker.offset);
-      }
-      return marker;
+      return {id, name: currentPositions && !currentPositions[id] ? fallbackName : name, color, ...point, visible};
     });
   }
 

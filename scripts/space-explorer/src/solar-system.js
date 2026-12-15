@@ -285,6 +285,9 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     const planeView = getPlaneView(state);
     const snapshot = planeView ? null : state.ephemeris;
     refreshOrbitGuides(snapshot, state.syncEpochMs, trueScale);
+    // A foreground Earth can look like a moon of Jupiter in a compressed,
+    // orthographic close-up. Restore the wider context when zooming back out.
+    const closeUp = !trueScale && camera.zoom > .55 && planets.some(body => body.id === state.solarPlanet);
     const visualOrbits = state.solarOrbits !== false && state.solarPlanet !== 'sun';
     bodies.forEach(({group, axis, teachingAxis, rotating, surface, photosphere, trace, object, orbitRotation}, index) => {
       const radius = trueScale ? unit(object.radiusKm) : illustratedRadii[index];
@@ -296,7 +299,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       const currentPosition = snapshot?.planets[object.id];
       if (currentPosition) placePlanetVector(group.position, currentPosition, trueScale);
       else group.position.set(distance * Math.cos(angle), 0, -distance * Math.sin(angle)).applyQuaternion(orbitRotation);
-      group.visible = planeView !== 'edge' || index <= 4;
+      group.visible = closeUp ? object.id === state.solarPlanet : planeView !== 'edge' || index <= 4;
       if (photosphere) photosphere.update(state.days ?? 0);
       else if (object.id === 'earth' && snapshot?.earthGreenwich && snapshot.earthNorth) {
         greenwichBasis.fromArray(snapshot.earthGreenwich);
@@ -321,7 +324,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       else if (index) surface.material.uniforms.solarDirection.value.copy(group.position).negate().normalize();
     });
     minorBodies.update(state.days ?? 0, trueScale, renderer.getPixelRatio(),
-      planeView ? 'sun' : state.solarPlanet, visualOrbits && !planeView);
+      planeView || closeUp ? 'sun' : state.solarPlanet, visualOrbits && !planeView);
     companions.update({
       days: state.days,
       trueScale,
@@ -360,6 +363,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       controls.update();
       controls.enableDamping = true;
     }
+    camera.zoom = 1;
     updateBodies(state);
     previousPlanet = state.solarPlanet;
     previousScale = state.solarScale;
@@ -387,7 +391,6 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     camera.position.copy(controls.target).addScaledVector(frameDirection, distance);
     camera.near = Math.max(1e-8, distance * .00008);
     camera.far = Math.max(125, distance * 3);
-    camera.zoom = 1;
     frustumSpan = subject ? subject.frameSpan ?? subject.radius * (subject.object.id === 'saturn' ? 5.85 : 3.65) : trueScale ? 77 : 37.5;
     if (previousPlaneView === 'edge') frustumSpan = bodies[4].distance * 2.43;
     else if (!trueScale && companionSpan) frustumSpan = Math.max(frustumSpan, companionSpan);
@@ -448,7 +451,8 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       controls.update();
       camera.updateMatrixWorld();
       minorBodies.updateTails(state.days ?? 0, camera);
-      markers = subjects.map(({object, group, markerPosition, markerVisible}) => {
+      const pixelsPerUnit = width * camera.zoom / (camera.right - camera.left);
+      markers = subjects.map(({object, group, markerPosition, markerVisible, radius}) => {
         screen.copy(markerPosition ?? group.position).project(camera);
         const labelShown = planeView !== 'edge' || !!eclipticEdgeOffsets[object.id];
         const visible = labelShown && group.visible && markerVisible !== false && Math.abs(screen.x) < .97
@@ -456,9 +460,9 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         const offset = planeView === 'edge' ? eclipticEdgeOffsets[object.id]
           : object.id === 'comet-hale-bopp' ? [-80, -22] : undefined;
         return {id: object.id, name: object.name, color: object.color, x: (screen.x + 1) * width / 2,
-          y: (1 - screen.y) * height / 2, visible, offset};
+          y: (1 - screen.y) * height / 2, visible, offset, radiusPx:(radius ?? 0) * pixelsPerUnit};
       });
-      markers.push(...companions.markers(camera, width, height, markers));
+      markers.push(...companions.markers(camera, width, height));
       markers.push(...ecliptic.project(camera, width, height, planeView));
       renderer.render(scene, camera);
       const scale = state.solarScale === 'true' && width > 0 ? realScaleRuler(camera, width) : undefined;

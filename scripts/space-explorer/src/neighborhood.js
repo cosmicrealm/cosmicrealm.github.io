@@ -415,8 +415,6 @@ export function createNeighborhood(renderer, canvas, onTarget) {
     abCenter, systemCenter, createScreenStars());
 
   const projection = new T.Vector3();
-  const aProjection = new T.Vector3();
-  const bProjection = new T.Vector3();
   const orbitPoint = new T.Vector3();
   const oortLabel = new T.Vector3();
   const alphaPosition = new T.Vector3();
@@ -571,50 +569,19 @@ export function createNeighborhood(renderer, canvas, onTarget) {
     controls.update();
   }
 
-  function renderMarkers(state, target, width, height) {
+  function renderMarkers(state, width, height) {
     const bodies = [sun.group, cloud.group, proxima.group, a.group, b.group, planet, abCenter, systemCenter];
-    aProjection.copy(a.group.position).project(camera);
-    bProjection.copy(b.group.position).project(camera);
+    const pixelScale = width * camera.zoom / (camera.right - camera.left);
+    const radii = [sun.star.scale.x, 0, proxima.star.scale.x, a.star.scale.x, b.star.scale.x, planet.scale.x];
     marks = NEIGHBORHOOD_MARKERS.map((item, i) => {
       projection.copy(i === 1 ? oortLabel : bodies[i].position).project(camera);
-      let offset = item.offset;
-      if (item.id === 'neighbor-a' || item.id === 'neighbor-b') {
-        const isA = item.id === 'neighbor-a';
-        const widePair = target === 'all' || target === 'alpha' && lastWindow === 'outer';
-        const isLeft = isA ? aProjection.x < bProjection.x : bProjection.x < aProjection.x;
-        offset = [isLeft ? -71 : 7, widePair ? isLeft ? 10 : -25 : isA ? -34 : 11];
-      } else if (item.id === 'neighbor-ab-barycenter') {
-        offset = target === 'binary' || lastWindow === 'inner' ? [8, -24] : [11, 25];
-      } else if (item.id === 'neighbor-system-barycenter') {
-        offset = [-73, -34];
-      }
       const visible = state.markers !== false && bodies[i].visible &&
         Math.abs(projection.x) < .98 && Math.abs(projection.y) < .89 && Math.abs(projection.z) <= 1;
       return {
-        id: item.id, name: item.name, color: item.color, offset,
+        id: item.id, name: item.name, color: item.color, offset:item.offset, radiusPx:(radii[i] ?? 0) * pixelScale,
         x: (projection.x + 1) * width / 2, y: (1 - projection.y) * height / 2, visible,
       };
     });
-    if (target === 'alpha' || target === 'binary') {
-      const placed = [];
-      for (const mark of marks.filter((entry) => entry.visible)) {
-        const labelWidth = 17 + Array.from(mark.name).reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? 13 : 7), 0);
-        const labelHeight = 24;
-        const choices = [mark.offset, [11, -31], [-labelWidth - 11, -31], [11, 20],
-          [-labelWidth - 11, 20], [11, 47], [-labelWidth - 11, -56]];
-        for (const [dx, dy] of choices) {
-          const x = T.MathUtils.clamp(mark.x + dx, 3, width - labelWidth - 3);
-          const y = T.MathUtils.clamp(mark.y + dy, 3, height - labelHeight - 3);
-          const clear = placed.every((box) =>
-            x + labelWidth + 3 <= box.x || x >= box.x + box.width + 3 ||
-            y + labelHeight + 3 <= box.y || y >= box.y + labelHeight + 3);
-          if (!clear) continue;
-          mark.offset = [x - mark.x, y - mark.y];
-          placed.push({x, y, width: labelWidth});
-          break;
-        }
-      }
-    }
     return marks;
   }
 
@@ -684,7 +651,7 @@ export function createNeighborhood(renderer, canvas, onTarget) {
       const motion = place(state, settings);
       renderer.render(scene, camera);
       return {
-        markers: renderMarkers(state, target, width, height),
+        markers: renderMarkers(state, width, height),
         scale: currentScale(width, illustrated),
         selected: NEIGHBORHOOD_TARGETS.find((entry) => entry.id === target),
         metrics: target === 'alpha' || target === 'binary' ? {...motion, alphaWindow} : null,

@@ -434,14 +434,14 @@ function makeMoonInset(renderer, texture) {
       const mobile = width < 690;
       const compact = mobile && height < 620;
       const medium = !mobile && width < 1100;
-      const insetWidth = compact ? Math.min(111, Math.floor(width * .29))
+      const insetWidth = compact ? Math.min(111, Math.floor(width * .32))
         : mobile ? Math.min(142, Math.floor(width * .36)) : medium ? 148 : 178;
       const insetHeight = compact ? 81 : mobile ? 103 : medium ? 110 : 144;
       const left = width - insetWidth - (mobile ? 11 : 21);
       const toolbar = renderer.domElement.parentElement.querySelector(':scope > #global-toolbar');
-      const topClearance = toolbar ? toolbar.offsetTop + toolbar.offsetHeight + 12 : compact ? 64 : mobile ? 166 : 69;
+      const topClearance = toolbar ? toolbar.offsetTop + toolbar.offsetHeight + 12 : mobile ? 64 : 69;
       const bottom = height - insetHeight - topClearance;
-      if ((compact && left < 244) || insetWidth < 98 || bottom < 82) return;
+      if (insetWidth < 90 || bottom < 82) return;
       const halfY = 1.38;
       const halfX = halfY * (insetWidth - 2) / (insetHeight - 2);
       camera.top = halfY;
@@ -495,6 +495,7 @@ function makeMoonInset(renderer, texture) {
       renderer.setScissor(scissor);
       renderer.setScissorTest(scissorTest);
       renderer.setClearColor(clear, alpha);
+      return {left, top:topClearance, right:left + insetWidth, bottom:topClearance + insetHeight};
     },
   };
 }
@@ -724,7 +725,7 @@ export function createEclipseLab(renderer, canvas, maps) {
       updateObjects(metrics, real, width, view);
       controls.update();
       renderer.render(scene, camera);
-      inset.render(width, height, metrics);
+      const insetBounds = inset.render(width, height, metrics);
       const perPixel = (camera.right - camera.left) / (Math.max(1, width) * camera.zoom);
       const markers = Array.from(marks.values()).map(({sprite, ...item}) => {
         projected.copy(sprite.position).project(camera);
@@ -732,7 +733,7 @@ export function createEclipseLab(renderer, canvas, maps) {
           visible: sprite.visible && Math.abs(projected.x) < .98 && Math.abs(projected.y) < .94 && Math.abs(projected.z) <= 1,
         };
       });
-      return {markers, metrics: {...metrics, camera: view}, scale: real ? niceScale(perPixel, width) : null};
+      return {markers, insetBounds, metrics: {...metrics, camera: view}, scale: real ? niceScale(perPixel, width) : null};
     },
   };
 }

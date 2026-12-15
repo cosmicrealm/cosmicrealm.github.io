@@ -86,3 +86,12 @@ npx wrangler pages deploy tmp/space-explorer-cloudflare \
 `src/astronomy-terms-data.js` 统一维护天体、任务、部件和天文学概念的英文名称及中文别名，并保留术语来源。`english-annotations.js` 在显示层添加英文：中文名称和内部路由保持不变；同一段落中的重复术语只加注一次；已有英文不再重复添加。画布标记用中英两行，中文和英文都可以搜索导航。
 
 新增场景或专业名词时，先补充术语表。优先写完整名称，再加入实际使用的中文简称；不要把单字「日」「月」「星」作为通用匹配项。文字更新使用 `annotateText`，避免动画每一帧重复重建注释。浏览器验收命令为 `npm run test:space-explorer:english`，可通过 `SITE_URL` 指定预览地址。
+
+## 天体对比和实验
+
+- 总览和相关天体的科普卡下方有「天体对比」。直径使用场景的平均半径，圆面不含行星环。极小的圆面保留原比例，虚线圈只用于定位。
+- 公转周期和光行时间只比较绕日天体。公转图的圆环记录第一圈，中心数字显示累计圈数。单程光行时间按轨道半长轴除以真空光速估算。两项都使用单独的演示时钟，支持播放、暂停和拖动，不改变主画布的模拟时刻或同步状态。
+- 比较数据复用 `solar-system.js`、`solar-minor-bodies.js`、`dynamics.js` 和 `giant-moon-data.js`。可核对 JPL 的[行星参数](https://ssd.jpl.nasa.gov/planets/phys_par.html)、[轨道元素](https://ssd.jpl.nasa.gov/planets/approx_pos.html)、[卫星参数](https://ssd.jpl.nasa.gov/sats/phys_par/)和[天文常数](https://ssd.jpl.nasa.gov/astro_par.html)。
+- 五类天文实验的「动手试试」复用场景的视角、回放和实验预设。新增演示时同步检查全屏面板、普通面板与主画布的状态。示意近景会暂时隐去无关天体，缩小视图后恢复。
+- `marker-layout.js` 以实际文字边界排布双语或中文标签。渲染器可提供天体的投影半径 `radiusPx` 和观测窗矩形 `insetBounds` 来预留空间。
+- 启动站点后在仓库根目录运行 `npm run test:space-explorer:learning`，检查比例和光行时间、独立计时、标注避让、全屏操作、实验预设与面板联动。可用 `SITE_URL` 指定预览站点。

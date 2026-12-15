@@ -1,3 +1,4 @@
+import {createMarkerLayout} from './marker-layout.js';
 import {annotateText} from './english-annotations.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -524,30 +525,16 @@ export async function createView(
     reportModelStatus();
   }
 
-  function placeLabel(element, position, camera, offsetX, offsetY, message) {
+  const layout = createMarkerLayout(viewport);
+  function placeLabel(element, position, camera, offsetX, offsetY, message, batch) {
     projected.copy(position).project(camera);
     const inside = Math.abs(projected.x) < .97 && Math.abs(projected.y) < .91 && projected.z <= 1 && projected.z >= -1;
     element.hidden = !inside;
     if (!inside) return;
     if (message) annotateText(element, message);
-    positionMarker(element, (1 + projected.x) * width / 2, (1 - projected.y) * height / 2, offsetX, offsetY);
-  }
-
-  const labelSizes = new WeakMap();
-  function positionMarker(element, x, y, offsetX, offsetY) {
-    const key = `${width}:${height}:${element.textContent}`;
-    let bounds = labelSizes.get(element);
-    if (bounds?.key !== key) {
-      bounds = {key, width: element.offsetWidth, height: element.offsetHeight};
-      labelSizes.set(element, bounds);
-    }
-    const labelWidth = bounds.width;
-    const safeX = T.MathUtils.clamp(offsetX, 4 - x, width - x - labelWidth - 4);
-    const safeY = T.MathUtils.clamp(offsetY, 5 - y, height - y - bounds.height - 5);
-    element.style.setProperty('--marker-x', x + 'px');
-    element.style.setProperty('--marker-y', y + 'px');
-    element.style.setProperty('--offset-x', safeX + 'px');
-    element.style.setProperty('--offset-y', safeY + 'px');
+    const item = {element, x:(1 + projected.x) * width / 2, y:(1 - projected.y) * height / 2, offset:[offsetX, offsetY]};
+    if (batch) batch.push(item);
+    else layout([item], width, height);
   }
 
   function setScale(ruler) {
@@ -679,19 +666,21 @@ export async function createView(
     orbitCamera.getWorldDirection(positionDirection);
     const depth = positions.hubble.dot(positionDirection);
     const behindEarth = depth > 0 && positions.hubble.lengthSq() - depth ** 2 < unit(EARTH_RADIUS) ** 2;
+    const batch = [];
     for (const [id, marker] of Object.entries(markers)) {
       const blocked = id === 'hubble' && crop === 'hubble' && behindEarth;
       const provenance = id === 'hubble' ? (live ? state.liveHubblePosition ? '哈勃 · 测轨' : '哈勃 · 示意' : '哈勃')
         : id === 'webb' ? (live ? state.liveWebbPosition ? '韦布 · 星历' : '韦布 · 示意' : '韦布') : undefined;
-      if (state.markers && visible.includes(id) && !blocked) placeLabel(marker, positions[id], orbitCamera, ...placement[id], provenance);
+      if (state.markers && visible.includes(id) && !blocked) placeLabel(marker, positions[id], orbitCamera, ...placement[id], provenance, batch);
       else marker.hidden = true;
     }
+    layout(batch, width, height);
     if (illustrated) setScale(null);
     else placeScale();
   }
 
   function renderMarkers(result, elements, show, offsets = {}) {
-    const labels = [];
+    const labels = [], batch = [];
     for (const marker of result.markers) {
       const label = elements[marker.id];
       if (!label) continue;
@@ -699,11 +688,11 @@ export async function createView(
       if (label.hidden) continue;
       if (marker.name) annotateText(label, marker.name);
       if (marker.color) label.style.setProperty('--marker-color', marker.color);
-      const offset = marker.offset ?? offsets[marker.id] ?? [9, -22];
-      positionMarker(label, marker.x, marker.y, ...offset);
+      batch.push({element:label, x:marker.x, y:marker.y, radius:marker.radiusPx, offset:marker.offset ?? offsets[marker.id]});
       labels.push(label);
     }
     for (const label of activeLabels) if (!labels.includes(label)) label.hidden = true;
+    layout(batch, width, height, result.insetBounds);
     activeLabels = labels;
     setScale(result.scale ?? null);
     return result;
@@ -866,10 +855,9 @@ export async function createView(
           setScale(null);
           return;
         }
-        const showLabels = ['lesson', 'earth', 'mission', 'sky'].includes(mode) || state.markers;
-        return renderMarkers(activeExtra.view.render(state, width, height), activeExtra.markers, showLabels);
+        return renderMarkers(activeExtra.view.render(state, width, height), activeExtra.markers, state.markers);
       }
-      if (mode === 'lesson') return renderMarkers(lessons.render(state, width, height), lessonMarkers, true, lessonOffsets);
+      if (mode === 'lesson') return renderMarkers(lessons.render(state, width, height), lessonMarkers, state.markers, lessonOffsets);
       if (mode === 'orbit' && crop === 'neighborhood') {
         return renderMarkers(neighborhood.render(state, width, height), neighborhoodMarkers, state.markers);
       }
