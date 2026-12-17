@@ -1,4 +1,4 @@
-import {frameHeight} from './camera-frame.js';
+import {frameHeight, frameChanged, updateOrbit} from './camera-frame.js';
 import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -462,7 +462,7 @@ export function createNeighborhood(renderer, canvas, onTarget) {
     for (let i = 0; i < bodies.length; i++) {
       const object = bodies[i];
       object.star.scale.setScalar(illustrated ? demoRadii[i] : stellarRadius * starRadii[i]);
-      const guideVisible = state.markers !== false || illustrated;
+      const guideVisible = !state.immersive && (state.markers !== false || illustrated);
       object.guide.visible = guideVisible && (!illustrated || wideView || localPair);
       object.guide.material.uniforms.sizePx.value = (illustrated ? 22 : 14) * Math.min(2, renderer.getPixelRatio());
     }
@@ -476,8 +476,8 @@ export function createNeighborhood(renderer, canvas, onTarget) {
     axis.visible = showNeighborhood;
     traceProxima.group.visible = traceAB.group.visible = wideView;
     traceA.group.visible = traceB.group.visible = localPair || wideView && illustrated;
-    abCenter.visible = state.markers !== false && (wideView || localPair);
-    systemCenter.visible = state.markers !== false && wideView;
+    abCenter.visible = !state.immersive && state.markers !== false && (wideView || localPair);
+    systemCenter.visible = !state.immersive && state.markers !== false && wideView;
 
     const motion = alphaCentauriAt(years);
     const wideScale = illustrated ? (showNeighborhood ? 1.95 : 1.74) : 1;
@@ -650,8 +650,8 @@ export function createNeighborhood(renderer, canvas, onTarget) {
       const settings = sceneState(state);
       const {target, illustrated, alphaWindow} = settings;
       if (lastTarget !== target || lastScale !== illustrated || lastWindow !== alphaWindow) reset(state, width, height);
-      else if (lastWidth !== width || lastHeight !== height) resize(width, height);
-      controls.update();
+      else if (lastWidth !== width || lastHeight !== height || frameChanged(camera, canvas)) resize(width, height);
+      updateOrbit(controls, state);
       const motion = place(state, settings);
       renderer.render(scene, camera);
       return {

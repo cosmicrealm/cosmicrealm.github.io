@@ -1,10 +1,10 @@
-import {frameHeight} from './camera-frame.js';
+import {frameHeight, frameChanged, updateOrbit} from './camera-frame.js';
 import {equatorialRadius, loadPlanetDetail, planetMaterial, planetRings, shapePlanet} from './planet-lighting.js';
 import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EARTH_RADIUS, EARTH_YEAR, SUN_DISTANCE, SUN_RADIUS, TAU, wrap} from './dynamics.js';
-import {makeEarth} from './planet.js';
+import {atmosphere, makeEarth} from './planet.js';
 import {makeSun} from './sun-visualization.js';
 import {createMinorBodies, SOLAR_MINOR_OBJECTS} from './solar-minor-bodies.js';
 import {createSolarCompanions} from './solar-companions.js';
@@ -232,6 +232,11 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     const surface = photosphere?.surface ?? globe?.surface ?? new T.Mesh(sphere, planetMaterial(object.id, surfaceTexture(object.id)));
     const rotating = photosphere?.group ?? globe?.group ?? surface;
     axis.add(rotating);
+    if (globe) {
+      const air = atmosphere(1);
+      air.material.uniforms.lightDir = globe.surface.material.uniforms.lightDir;
+      globe.group.add(air);
+    }
     shapePlanet(surface, object.id);
     if (object.id === 'saturn' || object.id === 'uranus') {
       axis.add(planetRings(object.id, surface.material.uniforms.solarDirection.value));
@@ -304,7 +309,8 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     // A foreground Earth can look like a moon of Jupiter in a compressed,
     // orthographic close-up. Restore the wider context when zooming back out.
     const closeUp = !trueScale && camera.zoom > .55 && planets.some(body => body.id === state.solarPlanet);
-    const visualOrbits = state.solarOrbits !== false && state.solarPlanet !== 'sun';
+    const visualOrbits = state.solarOrbits !== false && state.solarPlanet !== 'sun'
+      && (!state.immersive || state.solarPlanet === 'all');
     bodies.forEach(({group, axis, teachingAxis, rotating, surface, photosphere, trace, locator, object, orbitRotation}, index) => {
       const radius = trueScale ? unit(equatorialRadius(object)) : illustratedRadii[index];
       const distance = trueScale ? object.meanAu : illustratedDistances[index];
@@ -330,7 +336,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
           + (spinOffsets[object.id] ?? 0);
       }
       if (trace) {
-        locator.visible = !trueScale && !planeView && state.solarPlanet === 'all';
+        locator.visible = !state.immersive && !trueScale && !planeView && state.solarPlanet === 'all';
         trace.visible = (visualOrbits || !!planeView) && group.visible;
         trace.scale.setScalar(snapshot ? 1 : distance);
         const uniforms = trace.material.uniforms;
@@ -475,7 +481,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         || planeView !== previousPlaneView || !frustumSpan) reset(state, width, height);
       else {
         updateBodies(state);
-        if (width !== lastWidth || height !== lastHeight) resizeFrustum(width, height);
+        if (width !== lastWidth || height !== lastHeight || frameChanged(camera, canvas)) resizeFrustum(width, height);
       }
       const subject = lookup.get(state.solarPlanet);
       if (subject) {
@@ -493,7 +499,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         camera.updateProjectionMatrix();
         if (t === 1) approach = null;
       }
-      controls.update();
+      updateOrbit(controls, state);
       // OrbitControls restores the physical up axis on every update.
       if (!subject && !planeView && state.solarScale !== 'true') camera.rotateZ(.20);
       camera.updateMatrixWorld();
@@ -509,7 +515,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         return {id: object.id, name: object.name, color: object.color, x: (screen.x + 1) * width / 2,
           y: (1 - screen.y) * height / 2, visible, offset, radiusPx:markerPosition ? 0 : (radius ?? 0) * pixelsPerUnit};
       });
-      markers.push(...companions.markers(camera, width, height));
+      markers.push(...companions.markers(camera, width, height, !state.immersive));
       markers.push(...ecliptic.project(camera, width, height, planeView));
       renderer.render(scene, camera);
       const scale = state.solarScale === 'true' && width > 0 ? realScaleRuler(camera, width) : undefined;

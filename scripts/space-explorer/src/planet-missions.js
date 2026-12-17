@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EXPEDITION_TARGETS, expeditionAt} from './planet-mission-data.js';
@@ -229,7 +230,7 @@ export function createPlanetMissions(renderer,canvas,maps) {
     active=scenes.get(id);const marks=active.update(metrics),span=Math.max(active.width,active.height*w/h);
     camera.left=-span/2;camera.right=span/2;camera.top=span*h/w/2;camera.bottom=-camera.top;
     if(force||resetPending||lastId!==id){controls.enableDamping=false;controls.update();camera.position.copy(active.center).addScaledVector(active.direction.clone().normalize(),28);camera.zoom=1;controls.target.copy(active.center);camera.lookAt(active.center);controls.update();controls.enableDamping=true;resetPending=false;}
-    lastId=id;camera.updateProjectionMatrix();controls.update();return {metrics,marks};
+    lastId=id;camera.updateProjectionMatrix();updateOrbit(controls, state);return {metrics,marks};
   }
   return {
     setEnabled(enabled){controls.enabled=enabled;if(!enabled)resetPending=true;},

@@ -35,15 +35,65 @@ export function loadPlanetDetail(id, material) {
 
 const giants = new Map(GIANT_MOON_TARGETS.filter(item => !item.parent).map(item => [item.id, item]));
 export const equatorialRadius = body => giants.get(body.id)?.equatorialRadiusKm ?? body.radiusKm;
+// Deliberately exaggerate the optical depth at the limb for a small screen.
+// Width is the falloff envelope in radii, not an altitude or pressure scale.
+const atmospheres = {
+  venus:   {tint:0xffdb9b, width:.078, opacity:.94},
+  mars:    {tint:0xffa174, width:.031, opacity:.56},
+  jupiter: {tint:0xffd6b7, width:.040, opacity:.71},
+  saturn:  {tint:0xffe1a2, width:.052, opacity:.77},
+  uranus:  {tint:0x8af0ef, width:.056, opacity:.83},
+  neptune: {tint:0x68acff, width:.055, opacity:.85},
+};
+
 export function shapePlanet(surface, id) {
   const giant = giants.get(id);
   if (giant) surface.scale.y = giant.polarRadiusKm / giant.equatorialRadiusKm;
-}
+  const profile = atmospheres[id];
+  if (!profile) return;
 
-const limbColors = {
-  mercury:0x000000, venus:0xffd49b, mars:0xe7986a, jupiter:0xfad6b5,
-  saturn:0xffe2b8, uranus:0x98ecfa, neptune:0x6ebeff, titan:0xff9b38,
-};
+  // The opaque globe masks the back of the shell. Work in the unscaled
+  // sphere's coordinates so grazing rays follow the flattened poles too.
+  const air = new T.Mesh(surface.geometry, new T.ShaderMaterial({
+    side:T.BackSide, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    uniforms: {
+      solarDirection:surface.material.uniforms.solarDirection,
+      tint:surface.material.uniforms.air,
+      width:{value:profile.width}, opacity:{value:profile.opacity},
+    },
+    vertexShader: `
+      uniform vec3 solarDirection;
+      varying vec3 point, ray, light;
+      void main() {
+        vec4 eye = modelViewMatrix * vec4(position, 1.);
+        vec3 x = modelViewMatrix[0].xyz, y = modelViewMatrix[1].xyz, z = modelViewMatrix[2].xyz;
+        vec3 towardEye = isOrthographic ? vec3(0.,0.,1.) : -eye.xyz;
+        ray = (towardEye * mat3(modelViewMatrix)) / vec3(dot(x,x), dot(y,y), dot(z,z));
+        light = normalize(solarDirection * mat3(modelMatrix));
+        point = position;
+        gl_Position = projectionMatrix * eye;
+      }`,
+    fragmentShader: `
+      uniform vec3 tint;
+      uniform float width, opacity;
+      varying vec3 point, ray, light;
+      void main() {
+        vec3 view = normalize(ray);
+        vec3 tangent = point - dot(point, view) * view;
+        float height = clamp((length(tangent) * (1.+width) - 1.) / width, 0., 1.);
+        float sun = dot(tangent, light);
+        float day = smoothstep(-.25,.5,sun);
+        float backlight = smoothstep(.35,1.,-dot(view,light));
+        float intensity = .035 + .93*day + .38*backlight*smoothstep(-.42,.06,sun);
+        float density = (.63*exp(-8.*height) + .37*exp(-2.65*height)) * (1.-smoothstep(.64,1.,height));
+        vec3 color = mix(tint, vec3(1.), .45*density);
+        gl_FragColor = vec4(color, opacity * density * intensity);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  air.scale.setScalar(1 + profile.width);
+  surface.add(air);
+}
 
 // The visible rings and the shadows they cast share the same gaps. Fade
 // sub-pixel bands out at a distance so they don't shimmer when zooming.
@@ -64,7 +114,7 @@ export function planetMaterial(id, preview = null, direction = new T.Vector3(), 
     },
     uniforms: {
       surfaceMap: {value:preview}, detailed: {value:false}, solarDirection:{value:direction},
-      air:{value:new T.Color(limbColors[id] ?? 0x000000)}, tint:{value:new T.Color(color)},
+      air:{value:new T.Color(atmospheres[id]?.tint ?? (id === 'titan' ? 0xff9b38 : 0x000000))}, tint:{value:new T.Color(color)},
       gain:{value:id === 'callisto' ? 1.65 : 1},
       // PIA08417 includes marginal text and coordinate ticks outside its map.
       inset:{value:id === 'enceladus' ? new T.Vector2(27/960, 28/507) : new T.Vector2()},
@@ -72,7 +122,7 @@ export function planetMaterial(id, preview = null, direction = new T.Vector3(), 
     vertexShader: `
       uniform vec3 solarDirection;
       varying vec2 tex;
-      varying vec3 viewNormal, localLight, point;
+      varying vec3 viewNormal, localLight, point, toEye;
       void main() {
         tex = uv;
         viewNormal = normalize(normalMatrix * normal);
@@ -80,7 +130,9 @@ export function planetMaterial(id, preview = null, direction = new T.Vector3(), 
         vec3 x = modelMatrix[0].xyz, y = modelMatrix[1].xyz, z = modelMatrix[2].xyz;
         localLight = normalize((solarDirection * mat3(modelMatrix)) / vec3(dot(x,x),dot(y,y),dot(z,z)));
         point = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vec4 eye = modelViewMatrix * vec4(position, 1.);
+        toEye = isOrthographic ? vec3(0.,0.,1.) : -eye.xyz;
+        gl_Position = projectionMatrix * eye;
       }`,
     fragmentShader: `
       uniform sampler2D surfaceMap;
@@ -89,13 +141,13 @@ export function planetMaterial(id, preview = null, direction = new T.Vector3(), 
       uniform vec2 inset;
       uniform float gain;
       varying vec2 tex;
-      varying vec3 viewNormal, localLight, point;
+      varying vec3 viewNormal, localLight, point, toEye;
       ${ringProfile}
       void main() {
         vec3 n = normalize(viewNormal);
         float cosine = dot(n, mat3(viewMatrix) * solarDirection);
         float day = smoothstep(-.065, .2, cosine);
-        float limb = 1. - clamp(n.z, 0., 1.);
+        float limb = 1. - clamp(dot(n,normalize(toEye)), 0., 1.);
         vec2 margin = inset * (1. + min(.9, fwidth(tex.x)*11.));
         vec3 albedo = texture2D(surfaceMap,mix(margin,1.-margin,tex)).rgb * gain;
         #if !HAS_PREVIEW
@@ -119,7 +171,8 @@ export function planetMaterial(id, preview = null, direction = new T.Vector3(), 
         vec3 light = max(reflected,vec3(.002)) * (vec3(.012,.019,.036) +
           1.15 * pow(max(cosine, 0.), .76) * (1. - .9*shadow));
         light += air * (pow(limb,3.)*.23 + pow(limb,14.)*.47) * (.035 + .94*day) * (1. - .68*shadow);
-        light += vec3(.003,.007,.014) * limb * limb;
+        // Soft scattering near the terminator, absent on bare rock.
+        light += air * (.018 + .035*limb) * exp(-abs(cosine)*11.) * (1. - shadow);
         gl_FragColor = vec4(light,1.);
         #include <colorspace_fragment>
       }`,

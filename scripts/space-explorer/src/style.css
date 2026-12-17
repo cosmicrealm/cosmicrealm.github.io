@@ -774,3 +774,21 @@ html.expanded-canvas, html.expanded-canvas body { overflow: hidden; }
   #scale-hint { display:none; }
   .stage[data-focus="system"]:not(.is-expanded):not(:fullscreen) { min-height:450px; }
 }
+
+#immersive { display: inline-flex; gap: 5px; align-items: center; color: #aef2ed; border-color: #497e87; }
+.stage.is-immersive { outline: none; }
+.stage.is-immersive::after,
+.stage.is-immersive :is(.stage-top, .stage-bottom, .canvas-fact, .position-marker, .escape-transport,
+  .sky-overlay, .sky-directions, .deep-space-caption, .deep-space-switcher) { display: none !important; }
+/* Keep the toolbar's measured height for restoring the framed camera. */
+.stage.is-immersive #global-toolbar { visibility: hidden; pointer-events: none; }
+.stage.is-immersive .deep-space-surface { inset: 0; }
+.stage.is-immersive .scene-film video { width: 100%; height: 100%; }
+.stage.is-immersive[data-scene] #webgl:not(:active) { cursor: none !important; }
+@media (max-width: 480px) {
+  #immersive svg { display: none; }
+  .stage:is(:fullscreen, .is-expanded) .stage-top .action { padding-inline: 5px; }
+}
+@media (max-width: 360px) {
+  .stage:is(:fullscreen, .is-expanded) .stage-name { display: none; }
+}

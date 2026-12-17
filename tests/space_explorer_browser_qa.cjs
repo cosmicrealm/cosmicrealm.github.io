@@ -32,6 +32,17 @@ const smoke = process.env.SMOKE === '1';
     assert.equal(await page.locator('.site-return').getAttribute('href'), '/projects/');
     assert.equal([...requested].some(url => /^https?:/.test(url) && new URL(url).origin !== new URL(base).origin), false, 'initial load must not need external services');
     assert.equal([...requested].some(url => /\/(webb-mesh-.*\.bin|hubble-.*\.glb)$/.test(url)), false, 'overview must not download detailed telescope models');
+    const immersive = page.locator('#immersive');
+    assert(await immersive.isHidden(), 'immersion is only available in fullscreen');
+    const enterImmersion = async () => {
+      await immersive.click();
+      await page.waitForSelector('.stage.is-immersive');
+      for (const selector of ['#global-toolbar', '.stage-top', '.stage-bottom', '#fullscreen-panel',
+        '.canvas-fact', '.escape-transport', '.position-marker', '.deep-space-switcher', '.deep-space-caption']) {
+        assert.equal(await page.locator(selector + ':visible').count(), 0, selector + ' should be hidden');
+      }
+      assert(await page.locator('#fullscreen').getAttribute('aria-pressed') === 'true');
+    };
     console.log('PASS public-path startup, metadata, assets and no mandatory external calls');
 
     const card = page.locator('#context-knowledge');
@@ -65,6 +76,12 @@ const smoke = process.env.SMOKE === '1';
       });
     }
     console.log('PASS Hubble/Webb model controls and same-origin deep-field photographs');
+    await page.locator('#fullscreen').click();
+    await enterImmersion();
+    assert(await page.locator('#deep-space-image').isVisible());
+    await page.keyboard.press('Space');
+    assert(await page.locator('.deep-space-switcher').isVisible());
+    await page.locator('#fullscreen').click();
 
     if (!smoke) {
       await select('experiments', 'solar-weather');
@@ -99,6 +116,10 @@ const smoke = process.env.SMOKE === '1';
     await page.locator('#explode').fill('50');
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(artifacts, 'fullscreen-webb.png')});
+    await enterImmersion();
+    await page.mouse.click(720, 500);
+    assert(await card.isVisible(), 'one click should restore the previously open drawer');
+    assert.equal(await page.locator('#explode').inputValue(), '50');
     await page.locator('#close-fullscreen-panel').click();
     await select('planets', 'body-mars');
     const marker = page.locator('[data-solar-marker="mars"][data-resolved]');
@@ -110,8 +131,31 @@ const smoke = process.env.SMOKE === '1';
       return radius > 100 && stage.top + y - radius > document.querySelector('#global-toolbar').getBoundingClientRect().bottom
         && y + radius < stage.height - 60 && getComputedStyle(el, '::before').display === 'none';
     }), 'the planet should clear fullscreen controls and have no marker at its center');
-    await page.locator('#fullscreen').click();
-    console.log('PASS native fullscreen knowledge, decomposition controls and unobstructed close-ups');
+    await page.locator('#markers').selectOption('zh');
+    const pausedTime = await page.locator('#time').inputValue();
+    await enterImmersion();
+    // Sample the planet itself, away from any twinkling background stars.
+    const sampleSurface = () => page.screenshot({clip:{x:660, y:440, width:120, height:120}});
+    const first = await sampleSurface();
+    await page.waitForTimeout(1200);
+    assert(!(await sampleSurface()).equals(first), 'the camera must orbit while the simulation is paused');
+    assert.equal(await page.locator('#time').inputValue(), pausedTime);
+    await page.screenshot({path:path.join(artifacts, 'immersive-mars.png')});
+    await page.mouse.move(720, 500);
+    await page.mouse.down();
+    await page.mouse.move(822, 525, {steps:6});
+    await page.mouse.up();
+    assert(await immersive.isHidden(), 'dragging must not end immersion');
+    await page.mouse.click(720, 500);
+    assert(await marker.isVisible());
+    assert.equal(await page.locator('#markers').inputValue(), 'zh');
+    assert.equal(await card.getAttribute('data-object'), 'body-mars');
+    await page.locator('#markers').selectOption('bilingual');
+    await enterImmersion();
+    await page.evaluate(() => document.exitFullscreen());
+    await page.waitForSelector('.stage:not(.is-immersive) .stage-top');
+    assert(await immersive.isHidden());
+    console.log('PASS fullscreen immersion, paused orbit, drag/tap, deep fields and native exit cleanup');
 
     await page.setViewportSize({width:360, height:844});
     await select('moons', 'moons-europa');
@@ -126,6 +170,13 @@ const smoke = process.env.SMOKE === '1';
     const credit = page.locator('.backdrop-credit');
     assert(await credit.evaluate(n => n.scrollWidth <= n.clientWidth + 1), 'full mobile image attribution is readable');
     await page.screenshot({path:path.join(artifacts, 'mobile-fullscreen.png')});
+    await enterImmersion();
+    await page.mouse.click(180, 422);
+    assert(await immersive.isVisible(), 'tap restores the mobile toolbar without leaving fullscreen');
+    assert.equal(await card.getAttribute('data-object'), 'moons-europa');
+    await enterImmersion();
+    await page.keyboard.press('Escape');
+    assert(await immersive.isVisible(), 'Escape should leave immersion first in fallback fullscreen');
     await page.locator('#fullscreen').click();
     console.log('PASS mobile layout, fallback fullscreen and image attribution');
 

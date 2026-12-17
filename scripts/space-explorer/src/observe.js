@@ -343,7 +343,7 @@ function createObservationScene(renderer, maps) {
     camera.lookAt(0, 0, -1);
   }
 
-  function renderBodies(frame) {
+  function renderBodies(frame, immersive) {
     const { positions, observer, direction, metrics } = frame;
     const divisor = metrics.distanceKm;
     let closest = 1;
@@ -399,7 +399,7 @@ function createObservationScene(renderer, maps) {
       const body = objects[id];
       const relative = positions[id].clone().sub(observer.position);
       const hiddenBy = nearestOccultation(observer,id,positions,relative.clone().normalize(),relative.length(),angularRadius(OBSERVATION_TARGETS[id].radius,relative.length()));
-      label.visible = labelMembers.includes(id) && body.visible && !hiddenBy?.total;
+      label.visible = !immersive && labelMembers.includes(id) && body.visible && !hiddenBy?.total;
       const dot=fieldDots.get(id),leader=fieldLeaders.get(id);dot.visible=leader.visible=label.visible;
       if (!label.visible) continue;
       const screen = body.position.clone().project(camera);
@@ -436,7 +436,7 @@ function createObservationScene(renderer, maps) {
         fieldDecoration.hide();
         renderArchive(frame);
       } else {
-        renderBodies(frame);
+        renderBodies(frame, state.immersive);
       }
       camera.fov = frame.fov;
       camera.updateProjectionMatrix();

@@ -98,7 +98,6 @@ export function createSolarCompanions(scene, moonMap) {
       groups[id].position.copy(center);
     }
     halo.rotation.y = Math.atan2(-earth.z, earth.x);
-    earthLine.visible = !trueScale;
     for (const item of items) {
       const factor = trueScale ? 1 / SUN_DISTANCE : item.illustratedDistance / item.distanceKm;
       item.line.scale.setScalar(factor);
@@ -127,10 +126,11 @@ export function createSolarCompanions(scene, moonMap) {
     };
   }
 
-  function markers(camera, width, height) {
+  function markers(camera, width, height, guides) {
+    earthLine.visible = guides && !currentScale;
     const worldPerPixel = (camera.right - camera.left) / (width * camera.zoom);
     for (const item of items) {
-      item.line.visible = !currentPositions?.[item.id]
+      item.line.visible = guides && !currentPositions?.[item.id]
         && (!currentScale || item.distanceKm / SUN_DISTANCE >= worldPerPixel * 4);
       if (!currentScale) item.point.scale.setScalar(Math.max(item.illustratedRadius, worldPerPixel * 1.75));
     }

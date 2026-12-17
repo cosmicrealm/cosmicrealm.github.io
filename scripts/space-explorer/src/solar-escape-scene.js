@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {Line2} from 'three/addons/lines/Line2.js';
@@ -309,7 +310,7 @@ export function createSolarEscapeScene(renderer, canvas, maps) {
   let previousCamera = '';
   let previousProgress = 0;
 
-  function frame(view, metrics, width, height, reset) {
+  function frame(view, metrics, width, height, reset, state) {
     const earth = view === 'earth';
     const direction = earth ? cameraDirections.earth : cameraDirections.solar;
     right.crossVectors(up, direction).normalize();
@@ -353,7 +354,7 @@ export function createSolarEscapeScene(renderer, canvas, maps) {
     }
     previousAnchor.copy(anchor);
     camera.updateProjectionMatrix();
-    controls.update();
+    updateOrbit(controls, state);
   }
 
   function prepare(state, width, height, reset) {
@@ -365,7 +366,7 @@ export function createSolarEscapeScene(renderer, canvas, maps) {
     const changedScene = (currentView === 'earth') !== isLocal;
     const changedPreset = previousCamera !== (state.escapeCamera ?? 'auto');
     const jumped = Math.abs(metrics.progress - previousProgress) > .15;
-    frame(view, metrics, width, height, reset || !currentView || changedScene || changedPreset || jumped);
+    frame(view, metrics, width, height, reset || !currentView || changedScene || changedPreset || jumped, state);
     currentView = view;
     previousCamera = state.escapeCamera ?? 'auto';
     previousProgress = metrics.progress;
@@ -410,7 +411,7 @@ export function createSolarEscapeScene(renderer, canvas, maps) {
         exitArrow.setLength((width < 650 ? 28 : 50) * perPixel, 7 * perPixel, 6 * perPixel);
       }
       renderer.render(current.scene, camera);
-      if (view === 'outer') inset.render(width, height, metrics);
+      if (!state.immersive && view === 'outer') inset.render(width, height, metrics);
       return {
         metrics: {...metrics, camera: view},
         markers: projectLabels(current.markers, width, height),

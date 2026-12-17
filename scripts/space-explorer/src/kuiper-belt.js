@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -131,7 +132,7 @@ export function createKuiperBelt(renderer,canvas,maps,onTarget) {
         } else {body.rotation.y=days*TAU/(target==='neptune'?.6713:15.92/24);body.rotation.z=target==='arrokoth'?.25:28.3*DEG;place(target,body.position);}
       }
       const perPixel=(camera.right-camera.left)/(Math.max(1,width)*camera.zoom);for(const item of marks.values())item.sprite.scale.setScalar((item.id.includes('barycenter')?19:22)*perPixel);
-      controls.update();renderer.render(scene,camera);
+      updateOrbit(controls, state);renderer.render(scene,camera);
       currentMarkers=Array.from(marks.values()).map(({sprite,...item})=>{projected.copy(sprite.position).project(camera);return{...item,x:(projected.x+1)*width/2,y:(1-projected.y)*height/2,visible:sprite.visible&&Math.abs(projected.x)<.98&&Math.abs(projected.y)<.94&&Math.abs(projected.z)<=1};});
       const kmPerUnit=all?AU:target==='pluto'?1000:target==='neptune'?10000:1;
       const maxDistance=perPixel*Math.min(120,width*.2)*kmPerUnit;const units=all?AU:1,base=10**Math.floor(Math.log10(maxDistance/units));const amount=[5,2,1].map(x=>x*base).find(x=>x<=maxDistance/units)||base;

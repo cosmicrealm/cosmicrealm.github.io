@@ -1,4 +1,4 @@
-import {frameHeight} from './camera-frame.js';
+import {frameHeight, frameChanged, updateOrbit} from './camera-frame.js';
 import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -411,7 +411,7 @@ export function createSolarWeather(renderer, canvas) {
     render(state, width, height) {
       const frame = solarWeatherFrame(state.sunWeatherEvent, state.sunWeatherProgress);
       if (!lastSize[0] || currentEvent !== frame.event) reset(state, width, height);
-      else if (lastSize[0] !== width || lastSize[1] !== height) resize(width, height);
+      else if (lastSize[0] !== width || lastSize[1] !== height || frameChanged(camera, canvas)) resize(width, height);
       const focused = frame.event !== 'all';
       const spotFocus = frame.event === 'spots';
       const flareFocus = frame.event === 'flare';
@@ -450,7 +450,7 @@ export function createSolarWeather(renderer, canvas) {
         item.material.uniforms.speed.value = windFocus ? .84 / windDurationDays : 8.2;
         item.material.uniforms.pixelRatio.value = renderer.getPixelRatio();
       }
-      controls.update();
+      updateOrbit(controls, state);
       renderer.render(scene, camera);
       return {markers: labels(width, height, bits, frame), scale: currentScale(width), metrics: {
         ...frame, ...bits,

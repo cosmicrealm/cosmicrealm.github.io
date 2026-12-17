@@ -94,7 +94,7 @@ ${contextKnowledgeStyles}</style>
   </div>
 
   <div class="workspace">
-    <section class="stage" data-scene="orbit" aria-label="太阳系三维画布">
+    <section class="stage" tabindex="-1" data-scene="orbit" aria-label="太阳系三维画布">
       <canvas id="webgl" aria-label="可旋转与缩放的三维模型"></canvas>
       ${viewerMarkup}
       <div class="stage-status" id="stage-status" role="status">正在加载三维模型与地图…</div>
@@ -109,6 +109,11 @@ ${contextKnowledgeStyles}</style>
         </div>
         <div class="stage-actions">
           <button type="button" class="action glass" id="reset-view">重置视角</button>
+          <button type="button" class="action glass" id="immersive" title="隐藏控制和标注，环绕天体。轻点画面恢复" aria-label="进入沉浸模式，轻点画面恢复控制" hidden>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="10" cy="10" r="4.5"/><ellipse cx="10" cy="10" rx="9.5" ry="3" transform="rotate(-32 10 10)"/>
+            </svg>沉浸
+          </button>
           <button type="button" class="action glass" id="fullscreen-controls" aria-controls="fullscreen-panel" aria-expanded="false" hidden>控制面板</button>
           <button type="button" class="action glass" id="fullscreen" aria-pressed="false">全屏</button>
         </div>
@@ -668,7 +673,7 @@ let clock = createClock({range: 'year', playing: !reduced});
 const primaryClock = clock;
 const kuiperClock = createClock({range: 'century', playing: !reduced});
 const state = {
-  experimentRate: 1,
+  experimentRate: 1, immersive: false,
   focus: 'system', mode: 'orbit', crop: 'solar', earthView: 'globe', days: 0, reduced,
   syncEpochMs: null, ephemeris: null, syncEarthLighting: false,
   skyLat: defaultSkyPlace.lat, skyLon: defaultSkyPlace.lon, skyEpochMs: Date.now(),
@@ -706,6 +711,8 @@ const expeditionBookmarks = new Map();
 const customClocks = new WeakSet();
 let expanded = false;
 let drawerOpen = false;
+let restoreDrawer = false;
+let immersivePress;
 let hubbleRecord, webbRecord;
 let lastHubbleRecord, lastWebbRecord, lastSatelliteEpoch, hubbleOrbitBucket;
 let skyPlace = defaultSkyPlace;
@@ -950,6 +957,8 @@ function updateModelStatus(record) {
   const panel = byId('model-loading');
   const visible = record && ['loading', 'error'].includes(record.status);
   panel.hidden = !visible;
+  if (record?.status === 'error') setImmersive(false);
+  byId('immersive').disabled = record?.status === 'error';
   if (record) {
     stage.dataset.modelState = record.status;
     stage.dataset.modelId = record.id;
@@ -1006,6 +1015,7 @@ function navigateTo(id, remember = true) {
   id = route.id;
   controlPanel.close();
   if (stage.dataset.focus === id) return;
+  setImmersive(false);
   if (remember && id !== state.focus) focusHistory.push(state.focus);
   if (state.mode === 'sky' && id !== 'local-sky') {
     skyLookup?.abort();
@@ -1856,11 +1866,32 @@ function setFullscreenPanel(open, moveFocus = false) {
   if (moveFocus) (drawerOpen ? byId('close-fullscreen-panel') : toggleButton).focus({preventScroll: true});
 }
 
+function setImmersive(active) {
+  if (active === state.immersive || (active && !expanded)) return;
+  state.immersive = active;
+  immersivePress = null;
+  stage.classList.toggle('is-immersive', active);
+  if (active) {
+    restoreDrawer = drawerOpen;
+    controlPanel.close();
+    setFullscreenPanel(false);
+    stage.setAttribute('aria-label', '沉浸模式，轻点画面或按空格键恢复控制和标注');
+    stage.focus({preventScroll: true});
+  } else {
+    stage.setAttribute('aria-label', '太阳系三维画布');
+    if (expanded) setFullscreenPanel(restoreDrawer);
+    byId(expanded ? 'immersive' : 'fullscreen').focus({preventScroll: true});
+  }
+  view?.resize();
+}
+
 function synchronizeFullscreen() {
   const next = document.fullscreenElement === stage || stage.classList.contains('is-expanded');
   if (next !== expanded) {
     controlPanel.close();
     expanded = next;
+    if (!expanded) setImmersive(false);
+    byId('immersive').hidden = !expanded;
     (expanded ? stage : globalToolbarHome).append(globalToolbar);
     const drawerBody = byId('fullscreen-panel-body');
     for (const {control, origin} of controlsInFullscreen) {
@@ -2100,11 +2131,35 @@ byId('reset-view').addEventListener('click', () => {
   } else view?.reset(state, state.bodyView);
 });
 byId('fullscreen').addEventListener('click', toggleFullscreen);
+byId('immersive').addEventListener('click', () => setImmersive(true));
+// OrbitControls still receives drags and pinches. Only a single, stationary
+// press restores the UI. Consume its click before any scene actions can fire.
+stage.addEventListener('pointerdown', event => {
+  if (!state.immersive) return;
+  immersivePress = event.isPrimary && event.button === 0 ? event : null;
+}, true);
+function trackImmersivePress(event) {
+  if (!immersivePress) return;
+  if (event.pointerId !== immersivePress.pointerId ||
+    Math.hypot(event.clientX - immersivePress.clientX, event.clientY - immersivePress.clientY) > 6) immersivePress = null;
+}
+stage.addEventListener('pointermove', trackImmersivePress, true);
+stage.addEventListener('pointerup', trackImmersivePress, true);
+stage.addEventListener('pointercancel', () => { immersivePress = null; }, true);
+stage.addEventListener('click', event => {
+  if (!state.immersive) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+  if (immersivePress || !event.detail) setImmersive(false);
+}, true);
 byId('fullscreen-controls').addEventListener('click', () => setFullscreenPanel(!drawerOpen, true));
 byId('close-fullscreen-panel').addEventListener('click', () => setFullscreenPanel(false, true));
 document.addEventListener('fullscreenchange', synchronizeFullscreen);
 window.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && stage.classList.contains('is-expanded')) void toggleFullscreen();
+  if (state.immersive && ['Escape', 'Enter', ' ', 'Tab'].includes(event.key)) {
+    event.preventDefault();
+    setImmersive(false);
+  } else if (event.key === 'Escape' && stage.classList.contains('is-expanded')) void toggleFullscreen();
 });
 
 byId('body-view').addEventListener('change', (event) => setBodyView(event.target.value));

@@ -339,6 +339,10 @@ export const ASTRONOMY_TERMS = [
   ['航海曙暮光', 'Nautical twilight'],
   ['天文曙暮光', 'Astronomical twilight'],
   ['大气折射', 'Atmospheric refraction'],
+  ['大气', 'Atmosphere', '大气层'],
+  ['外逸层', 'Exosphere'],
+  ['云带', 'Cloud bands'],
+  ['硫酸云', 'Sulfuric acid clouds'],
   // Classes of objects and common physical features.
   ['类地行星', 'Terrestrial planet', '岩石行星'],
   ['气态巨行星', 'Gas giant', '气态巨星'],

@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {DEG, EARTH_RADIUS, MOON_DISTANCE, MOON_RADIUS, SUN_DISTANCE, SUN_RADIUS, TAU} from './dynamics.js';
@@ -723,9 +724,9 @@ export function createEclipseLab(renderer, canvas, maps) {
       const view = frame(state, width, height, false);
       updatePath(metrics, real);
       updateObjects(metrics, real, width, view);
-      controls.update();
+      updateOrbit(controls, state);
       renderer.render(scene, camera);
-      const insetBounds = inset.render(width, height, metrics);
+      const insetBounds = state.immersive ? undefined : inset.render(width, height, metrics);
       const perPixel = (camera.right - camera.left) / (Math.max(1, width) * camera.zoom);
       const markers = Array.from(marks.values()).map(({sprite, ...item}) => {
         projected.copy(sprite.position).project(camera);

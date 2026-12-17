@@ -1,4 +1,4 @@
-import {frameHeight} from './camera-frame.js';
+import {frameHeight, frameChanged, updateOrbit} from './camera-frame.js';
 import {loadPlanetDetail, planetMaterial, planetRings, shapePlanet} from './planet-lighting.js';
 import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
@@ -129,7 +129,7 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
         root.position.set(...moonPositionKm(item, days)).multiplyScalar(axisFactor / KM_PER_UNIT);
         globe.rotation.y = Math.atan2(root.position.x, root.position.z) + Math.PI;
         track.scale.setScalar(axisFactor);
-        track.visible = !current.item.parent;
+        track.visible = !state.immersive && !current.item.parent;
       } else {
         // At zero the visible hemisphere of the Cassini map includes the Great Red Spot.
         const phase = item.id === 'jupiter' ? -.67 : .43;
@@ -177,7 +177,7 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
 
   function render(state, width, height) {
     const current = subject(state);
-    const resize = lastWidth !== width || lastHeight !== height;
+    const resize = lastWidth !== width || lastHeight !== height || frameChanged(camera, canvas);
     if (lastTarget !== current.item.id || lastScale !== state.scaleMode) reset(state, width, height);
     else {
       updateBodies(state);
@@ -189,7 +189,7 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
       camera.position.add(targetMotion);
       lastFocus.copy(current.root.position);
     }
-    controls.update();
+    updateOrbit(controls, state);
     renderer.render(scene, camera);
     camera.getWorldDirection(viewDirection);
 

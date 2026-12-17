@@ -1,4 +1,4 @@
-import {frameHeight} from './camera-frame.js';
+import {frameHeight, frameChanged, updateOrbit} from './camera-frame.js';
 import {addCelestialSky} from './celestial-sky.js';
 import {createMarkerLayout} from './marker-layout.js';
 import {annotateText} from './english-annotations.js';
@@ -142,12 +142,17 @@ export async function createView(
     hubble: {id: 'hubble', title: '哈勃', mode: 'hubble', status: 'idle', load: loadHubble, scene: hubbleScene},
   };
   const observation = await createObservation(renderer, maps);
-  const solarSystem = createSolarSystem(renderer, canvas, maps, onPlanetSelected);
-  const neighborhood = createNeighborhood(renderer, canvas, onNeighborhoodSelected);
-  const lessons = createAstroLessons(renderer, canvas, maps, onLessonSelected);
+  // A tap to restore controls must not also navigate or select a part
+  // through the canvas pointerup handlers.
+  const pick = callback => (...args) => {
+    if (!latestState?.immersive) callback?.(...args);
+  };
+  const solarSystem = createSolarSystem(renderer, canvas, maps, pick(onPlanetSelected));
+  const neighborhood = createNeighborhood(renderer, canvas, pick(onNeighborhoodSelected));
+  const lessons = createAstroLessons(renderer, canvas, maps, pick(onLessonSelected));
   const extraSceneFactories = {
     'solar-escape': () => ({view: createSolarEscapeScene(renderer, canvas, maps), markers: lessonMarkers}),
-    'giant-moons': () => ({view: createGiantMoons(renderer, canvas, maps, onGiantSelected), markers: giantMarkers}),
+    'giant-moons': () => ({view: createGiantMoons(renderer, canvas, maps, pick(onGiantSelected)), markers: giantMarkers}),
     'solar-weather': () => ({view: createSolarWeather(renderer, canvas), markers: weatherMarkers}),
     sky: () => ({view: createLocalSky(renderer, canvas, maps), markers: skyMarkers}),
     eclipse: () => ({view: createEclipseLab(renderer, canvas, maps), markers: eclipseMarkers}),
@@ -175,12 +180,14 @@ export async function createView(
   const space = new T.Scene();
   for (const scene of [space, globeScene, moonScene, body, hubbleScene]) addCelestialSky(scene);
   const earth = makeEarth(maps, unit(EARTH_RADIUS), 104);
-  const lowOrbitAir = atmosphere(unit(EARTH_RADIUS));
+  const earthAir = atmosphere(unit(EARTH_RADIUS));
+  earthAir.material.uniforms.lightDir = earth.surface.material.uniforms.lightDir;
+  earth.group.add(earthAir);
   const moon = makeMoon(maps[3], unit(MOON_RADIUS), 26);
   const solarModel = makeSun(unit(SUN_RADIUS));
   const sun = solarModel.group;
   sun.position.x = -unit(SUN_DISTANCE);
-  space.add(earth.group, lowOrbitAir, moon, sun);
+  space.add(earth.group, moon, sun);
   const halo = line(Array.from({length: 421}, (_, i) => toWorld(webbAt(i * HALO_PERIOD / 420))), '#ecc17a', .82);
   const lunar = line(Array.from({length: 281}, (_, i) => toWorld(moonAt(i * MOON_PERIOD / 280, false))), '#72cbd6', .68);
   const sunAxis = line([new T.Vector3(-unit(SUN_DISTANCE), 0, 0), new T.Vector3(unit(2200000), 0, 0)], '#435976', .65);
@@ -304,7 +311,7 @@ export async function createView(
   function size() {
     const w = Math.max(1, viewport.clientWidth);
     const h = Math.max(1, viewport.clientHeight);
-    if (width === w && height === h && !modeChange) return;
+    if (width === w && height === h && !modeChange && !frameChanged(perspective, canvas)) return;
     width = w; height = h;
     renderer.setSize(w, h, false);
     const available = frameHeight(perspective, canvas, w, h);
@@ -627,9 +634,8 @@ export async function createView(
     halo.visible = rotating;
     sun.visible = crop === 'full';
     if (sun.visible) solarModel.update(days);
-    sunAxis.visible = rotating;
+    sunAxis.visible = rotating && !state.immersive;
     moon.visible = lunar.visible = crop !== 'hubble';
-    lowOrbitAir.visible = crop === 'hubble';
     hubbleOrbit.rotation.y = rotating ? -days * TAU / EARTH_YEAR : 0;
     setOrbitGuides(state, rotating);
     hubbleOrbit.visible = (crop !== 'full' || illustrated) && (!state.liveHubblePosition || Boolean(hubbleGuide));
@@ -637,9 +643,9 @@ export async function createView(
       : rotating ? axisSun : direction.set(...illumination(days));
     earth.surface.material.uniforms.lightDir.value.copy(sunDirection);
     moon.material.uniforms.lightDir.value.copy(sunDirection);
-    lowOrbitAir.material.uniforms.lightDir.value.copy(sunDirection);
-    orbitControls.update();
+    updateOrbit(orbitControls, state);
     renderer.render(space, orbitCamera);
+    if (state.immersive) return;
     const visible = {
       full: ['sun', 'earth', 'moon', 'l1', 'l2', 'webb', 'hubble'],
       moon: ['earth', 'moon', 'hubble'],
@@ -666,6 +672,7 @@ export async function createView(
   }
 
   function renderMarkers(result, elements, show, offsets = {}) {
+    if (latestState.immersive) return result;
     const labels = [], batch = [];
     for (const marker of result.markers) {
       const label = elements[marker.id];
@@ -690,7 +697,7 @@ export async function createView(
       const midLatitude = state.moonView === 'south' ? -.04 : .22;
       closeMoon.material.uniforms.lightDir.value.set(Math.cos(longitude), midLatitude, -Math.sin(longitude)).normalize();
       closeMoon.material.uniforms.reliefStrength.value = state.moonRelief ? 1 : 0;
-      bodyControls.update();
+      updateOrbit(bodyControls, state);
       renderer.render(moonScene, perspective);
       return;
     }
@@ -703,14 +710,14 @@ export async function createView(
     const uniforms = earth.material.uniforms;
     uniforms.lightDir.value.copy(direction);
     uniforms.clouds.value = Number(clouds);
-    uniforms.latLines.value = Number(grid);
+    uniforms.latLines.value = Number(grid && !state.immersive);
     air.material.uniforms.lightDir.value.copy(direction);
     if (lens === 'map') {
       mapControls.update();
       renderer.render(chart, mapCamera);
     }
     else {
-      bodyControls.update();
+      updateOrbit(bodyControls, state);
       renderer.render(globeScene, perspective);
     }
   }
@@ -743,7 +750,7 @@ export async function createView(
       lighting(state.light);
       previousPreset = state.light;
     }
-    bodyControls.update();
+    updateOrbit(bodyControls, state);
     renderer.render(body, perspective);
     if (state.part && webb.anchor(state.part, state.layer, anchor)) placeLabel(tag, anchor, perspective, 13, -30, PARTS[state.part].title);
     else tag.hidden = true;
@@ -777,7 +784,7 @@ export async function createView(
       hubbleLighting(state.hubbleLight);
       previousHubblePreset = state.hubbleLight;
     }
-    bodyControls.update();
+    updateOrbit(bodyControls, state);
     renderer.render(hubbleScene, perspective);
     if (state.hubblePart && hubble.anchor(state.hubblePart, anchor)) {
       placeLabel(tag, anchor, perspective, 13, -30, HUBBLE_PARTS[state.hubblePart].title);
@@ -796,7 +803,7 @@ export async function createView(
 
   canvas.addEventListener('pointerdown', (event) => {
     const model = mode === 'hubble' ? hubble : mode === 'parts' ? webb : null;
-    if (event.isPrimary && event.button === 0 && model) {
+    if (!latestState?.immersive && event.isPrimary && event.button === 0 && model) {
       pointerStart = [event.clientX, event.clientY];
     }
   });
@@ -833,6 +840,7 @@ export async function createView(
       if (extraSceneKey === 'sky') activeExtra.view.setDirection(azimuth, altitude);
     },
     render(state, dt) {
+      state.orbitStep = state.immersive ? dt * Math.PI / 60 : 0; // One revolution in two minutes.
       change(state);
       if (activeExtra) {
         if (extraSceneKey === 'solar-weather' && state.solarMode === 'observation') {

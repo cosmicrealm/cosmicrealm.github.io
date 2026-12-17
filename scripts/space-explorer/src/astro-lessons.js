@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EARTH_RADIUS, HALO_PERIOD, L2_DISTANCE, SUN_DISTANCE, SUN_RADIUS, TAU, webbAt, wrap} from './dynamics.js';
@@ -576,7 +577,7 @@ export function createAstroLessons(renderer, canvas, maps, onPoint) {
     reset(state, width, height) { prepare(state, width, height, true); },
     render(state, width, height) {
       const metrics = prepare(state, width, height, false);
-      controls.update();
+      updateOrbit(controls, state);
       const projectedUnit = (camera.right - camera.left) / Math.max(1, width * camera.zoom);
       for (const label of currentScene.labels) {
         const selected = state.lessonPoint === label.id;

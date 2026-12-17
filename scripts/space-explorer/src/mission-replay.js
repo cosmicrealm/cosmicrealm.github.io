@@ -1,3 +1,4 @@
+import {updateOrbit} from './camera-frame.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {Line2} from 'three/addons/lines/Line2.js';
@@ -496,7 +497,7 @@ export function createMissionReplay(renderer, canvas, maps, onTarget) {
     camera.far = approach + Math.max(60, worldWidth * 3.7);
     prior.copy(center);
     camera.updateProjectionMatrix();
-    controls.update();
+    updateOrbit(controls, state);
     const pixelUnit = worldWidth / (width * camera.zoom);
     active.probe.scale.setScalar(pixelUnit * (local ? 10 : 16));
     active.probe.visible = !scale;
