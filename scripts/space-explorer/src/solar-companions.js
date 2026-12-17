@@ -1,3 +1,4 @@
+import {loadPlanetDetail, planetMaterial} from './planet-lighting.js';
 import * as T from 'three';
 import {
   DEG, EARTH_RADIUS, HALO_PERIOD, HUBBLE_ALTITUDE, HUBBLE_PERIOD, L2_DISTANCE, MOON_DISTANCE,
@@ -24,7 +25,7 @@ const guides = [
 const sideAnchors = new Map(SOLAR_COMPANION_MARKERS.map(marker => [marker.id, marker]));
 const satelliteExtents = {
   io: .85, europa: 1.02, ganymede: 1.22, callisto: 1.47,
-  enceladus: .98, rhea: 1.28, titan: 1.55,
+  enceladus: 1.27, rhea: 1.39, titan: 1.55,
 };
 
 function orbitGuide(at, period, color, opacity) {
@@ -34,8 +35,8 @@ function orbitGuide(at, period, color, opacity) {
   return new T.LineLoop(geometry, material);
 }
 
-export function createSolarCompanions(scene) {
-  const sphere = new T.SphereGeometry(1, 14, 10);
+export function createSolarCompanions(scene, moonMap) {
+  const sphere = new T.SphereGeometry(1, 28, 18);
   const groups = {earth: new T.Group(), jupiter: new T.Group(), saturn: new T.Group()};
   scene.add(...Object.values(groups));
   groups.jupiter.rotation.z = 3.1 * DEG;
@@ -51,10 +52,14 @@ export function createSolarCompanions(scene) {
   halo.add(earthLine);
 
   function build(data, group, color, opacity) {
-    const point = new T.Mesh(sphere, new T.MeshBasicMaterial({color, toneMapped: false}));
+    const satellite = data.id === 'overview-moon' || Object.hasOwn(satelliteExtents, data.id);
+    const material = satellite
+      ? planetMaterial(data.id, data.id === 'overview-moon' ? moonMap : null, new T.Vector3(), color)
+      : new T.MeshBasicMaterial({color, toneMapped: false});
+    const point = new T.Mesh(sphere, material);
     const line = orbitGuide(data.at, data.period, color, opacity);
     group.add(point, line);
-    return {...data, point, line};
+    return {...data, point, line, opacity, satellite};
   }
 
   const earthTargets = guides.map(guide => build(guide, guide.id === 'overview-webb' ? halo : groups.earth,
@@ -82,6 +87,7 @@ export function createSolarCompanions(scene) {
   };
   const anchor = new T.Vector3();
   let currentScale = false;
+  let lastFocus;
   let currentPositions = null;
 
   function update({days = 0, trueScale, focus, earth, jupiter, saturn, livePositions = null}) {
@@ -96,13 +102,21 @@ export function createSolarCompanions(scene) {
     for (const item of items) {
       const factor = trueScale ? 1 / SUN_DISTANCE : item.illustratedDistance / item.distanceKm;
       item.line.scale.setScalar(factor);
+      if (item.satellite) {
+        const {parent, material} = item.point;
+        material.uniforms.solarDirection.value.copy(parent.position).negate().normalize();
+        if (lastFocus !== focus && parent === groups[focus]) loadPlanetDetail(item.id, material);
+        item.line.material.opacity = item.opacity * (focus === 'all' ? .94 : .52);
+      }
       const trackedPosition = livePositions?.[item.id];
       item.point.position.fromArray(trackedPosition ?? item.at(days)).multiplyScalar(factor);
       if (trackedPosition && item.id === 'overview-webb') {
         item.point.position.applyAxisAngle(T.Object3D.DEFAULT_UP, -halo.rotation.y);
       }
+      if (item.satellite) item.point.rotation.y = Math.atan2(item.point.position.x, item.point.position.z) + Math.PI;
       item.point.scale.setScalar(trueScale ? item.radiusKm / SUN_DISTANCE : item.illustratedRadius);
     }
+    lastFocus = focus;
   }
 
   function project(point, camera, width, height) {
@@ -128,7 +142,8 @@ export function createSolarCompanions(scene) {
       const resolved = Math.hypot(point.x - center.x, point.y - center.y) >= (id === 'overview-hubble' ? 7 : 11);
       const visible = group.visible && point.visible && (!currentScale || resolved);
       const fallbackName = id === 'overview-webb' ? '韦布 · L2 示意' : id === 'overview-hubble' ? '哈勃 · 示意' : name;
-      return {id, name: currentPositions && !currentPositions[id] ? fallbackName : name, color, ...point, visible};
+      return {id, name: currentPositions && !currentPositions[id] ? fallbackName : name, color, ...point, visible,
+        radiusPx:source.point.scale.x / worldPerPixel};
     });
   }
 

@@ -113,8 +113,9 @@ function partitionExterior(scene) {
       part.boundingBox = box;
       part.boundingSphere = box.getBoundingSphere(new T.Sphere());
       const surface = material.clone();
-      surface.metalness = material.name === 'hbltel_3' ? .27 : .52;
-      surface.roughness = .39;
+      const solarArray = material.name === 'hbltel_3';
+      surface.metalness = solarArray ? .27 : .63;
+      surface.roughness = solarArray ? .39 : .31;
       return [key, new T.Mesh(part, surface)];
     });
   });

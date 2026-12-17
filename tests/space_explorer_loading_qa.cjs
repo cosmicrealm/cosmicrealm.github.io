@@ -107,8 +107,24 @@ async function verifyMapBootstrap() {
     await page.goto(base+'/projects/space-explorer/', {waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForSelector('.stage[data-ready="true"]');
     assert.equal(webbRequests,0);assert.equal(hubbleRequests,0);
-    assert.equal(requests.some(u=>/\/(?:textures-0[1-4]|moon-relief|giant-moon-maps|observation-images)-/.test(u)),false,'only preview maps at startup');
+    assert.equal(requests.some(u=>/\/(?:textures-0[1-4]|moon-relief|giant-moon-maps|planet|observation-images)-/.test(u)),false,'only preview maps at startup');
     console.log('PASS overview opens without telescope models, detailed maps or observation textures');
+    const planets = page.locator('select[data-nav-group="planets"]');
+    const mars = page.waitForResponse(r => /\/planet-mars-.*\.jpg$/.test(r.url()));
+    await planets.selectOption('body-mars');
+    assert((await mars).ok());
+    await page.waitForSelector('[data-solar-marker="mars"][data-resolved]:visible');
+    assert.equal(requests.filter(u => /\/(planet|giant-moon-maps)-/.test(u)).length, 1,
+      'visiting Mars should only load its own texture');
+    const jupiter = page.waitForResponse(r => /giant-moon-maps-01-.*\.webp$/.test(r.url()));
+    await planets.selectOption('body-jupiter');
+    assert((await jupiter).ok());
+    await page.locator('select[data-nav-group="moons"]').selectOption('moons-jupiter');
+    await page.waitForSelector('[data-giant-marker="jupiter"]:visible');
+    assert.equal(requests.filter(u => /giant-moon-maps-01-/.test(u)).length, 1,
+      'Jupiter and its moon system must share the Cassini map');
+    assert(!requests.some(u => /giant-moon-maps-0[278]-/.test(u)), 'Jupiter must not preload the Saturn family');
+    console.log('PASS selective planet detail and shared maps across scenes');
     await page.locator('select[data-nav-group="spacecraft"]').selectOption('webb');
     await page.waitForSelector('.stage[data-model-id="webb"][data-model-state="loading"]');
     await page.locator('#explode').fill('70');

@@ -303,7 +303,7 @@ function createObservationScene(renderer, maps) {
   scene.add(archive);
   const archiveSources = {'southern-ring': southernRing, 'cosmic-cliffs': cosmicCliffs};
   const archives = {};
-  const solarBodies = createSolarObservationBodies(loader);
+  const solarBodies = createSolarObservationBodies();
   scene.add(...Object.values(solarBodies.objects));
   const objects = { earth: earth.group, moon, sun, ...solarBodies.objects };
   const fieldDecoration = makeFieldDecoration(scene);

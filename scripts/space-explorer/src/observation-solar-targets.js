@@ -3,7 +3,7 @@ import {DEG, SUN_DISTANCE, TAU, wrap} from './dynamics.js';
 import {SOLAR_OBJECTS} from './solar-system.js';
 import {orbitalPlaneRotation} from './ecliptic.js';
 import {GIANT_MOON_TARGETS, moonPositionKm} from './giant-moon-data.js';
-import {giantMoonMaps} from './giant-moon-maps.js';
+import {loadPlanetDetail, planetMaterial, planetRings, shapePlanet} from './planet-lighting.js';
 import {SOLAR_MINOR_OBJECTS, cometEccentricAnomaly, cometOrbitPoint} from './solar-minor-bodies.js';
 
 const planetIds = ['mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
@@ -11,7 +11,6 @@ const moonIds = ['io', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus'];
 const phases = {mars: 2.44, jupiter: -.53, saturn: 1.26, uranus: -2.31, neptune: 2.82};
 const spin = {mars: 1.02596, jupiter: .4135, saturn: .444, uranus: -.7183, neptune: .6713};
 const tilt = {mars: 25.2, jupiter: 3.1, saturn: 26.7, uranus: 97.8, neptune: 28.3};
-const pendingMapColors = {jupiter:'#c7b395',saturn:'#d8c397',io:'#d3bd78',europa:'#d4ccbb',ganymede:'#aaa192',callisto:'#948273',enceladus:'#c6d5d9',titan:'#bd8646'};
 const planets = new Map(SOLAR_OBJECTS.filter(p => planetIds.includes(p.id)).map(p => [p.id, p]));
 const moons = new Map(GIANT_MOON_TARGETS.filter(p => moonIds.includes(p.id)).map(p => [p.id, p]));
 const minors = new Map(SOLAR_MINOR_OBJECTS.filter(p => ['ceres', 'vesta'].includes(p.id)).map(p => [p.id, p]));
@@ -51,66 +50,58 @@ export function addSolarObservationPositions(state, positions) {
 function proceduralMap(id) {
   const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
   const ctx=canvas.getContext('2d'), data=ctx.createImageData(512,256);
-  const tones={mars:[[104,43,28],[220,138,86]],uranus:[[94,162,169],[167,221,219]],neptune:[[48,95,155],[123,174,211]],ceres:[[67,66,67],[175,172,167]],vesta:[[97,88,76],[201,185,157]]};
+  const tones={ceres:[[67,66,67],[175,172,167]],vesta:[[97,88,76],[201,185,157]]};
   const [dark,light]=tones[id];
   for(let y=0;y<256;y++) for(let x=0;x<512;x++){
     const u=x/512*TAU,v=(y/256-.5)*Math.PI;
-    const cloud=.5+.16*Math.sin(v*38+.28*Math.sin(u*8))+.07*Math.sin(u*9+v*23);
     const rock=.5+.2*Math.sin(u*6+Math.sin(v*8)*1.5)*Math.cos(v*10)+.1*Math.sin(u*21-v*17);
-    let factor=['uranus','neptune'].includes(id)?cloud:rock;
-    let rgb=dark.map((c,k)=>c+(light[k]-c)*factor);
-    if(id==='mars'&&Math.abs(v)>1.37)rgb=rgb.map(c=>c*.18+215*.82);
-    // Neptune's dark storms are transient; this is a representative rendering.
-    if(id==='neptune'&&Math.hypot((u-4.0)/.34,(v+.36)/.12)<1)rgb=rgb.map(c=>c*.55);
+    const rgb=dark.map((c,k)=>c+(light[k]-c)*rock);
     const n=(y*512+x)*4;rgb.forEach((c,k)=>data.data[n+k]=c);data.data[n+3]=255;
   }
   ctx.putImageData(data,0,0);
-  if(['ceres','vesta','mars'].includes(id)){
-    let seed=47;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    for(let i=0;i<180;i++){const x=rand()*512,y=rand()*256,r=1+rand()**3*14;
-      const g=ctx.createRadialGradient(x-r*.2,y-r*.3,.2,x,y,r);g.addColorStop(0,'#17161c55');g.addColorStop(.65,'#22222970');g.addColorStop(.82,'#e6dbbc70');g.addColorStop(1,'#b3b1a900');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
-    if(id==='ceres'){ctx.fillStyle='#eee5d2';ctx.beginPath();ctx.ellipse(285,113,4,2,0,0,TAU);ctx.fill();}
-  }
+  let seed=47;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<180;i++){const x=rand()*512,y=rand()*256,r=1+rand()**3*14;
+    const g=ctx.createRadialGradient(x-r*.2,y-r*.3,.2,x,y,r);g.addColorStop(0,'#17161c55');g.addColorStop(.65,'#22222970');g.addColorStop(.82,'#e6dbbc70');g.addColorStop(1,'#b3b1a900');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
+  if(id==='ceres'){ctx.fillStyle='#eee5d2';ctx.beginPath();ctx.ellipse(285,113,4,2,0,0,TAU);ctx.fill();}
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
 }
-function bodyMaterial(map,id,mapReady) {
-  return new T.ShaderMaterial({uniforms:{map:{value:map},mapReady,pendingColor:{value:new T.Color(pendingMapColors[id] ?? '#b8b5ad')},sunDirection:{value:new T.Vector3(-1,0,0)},titan:{value:id==='titan'?1:0}},
-    vertexShader:`varying vec2 vUv;varying vec3 normalWorld;void main(){vUv=uv;normalWorld=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform sampler2D map;uniform float mapReady;uniform vec3 pendingColor;uniform vec3 sunDirection;uniform float titan;varying vec2 vUv;varying vec3 normalWorld;void main(){vec3 c=pendingColor;if(mapReady>.5)c=texture2D(map,vUv).rgb;if(titan>.5)c=mix(c,vec3(.73,.43,.17),.84);float light=max(dot(normalize(normalWorld),sunDirection),0.);gl_FragColor=vec4(c*(.045+1.25*pow(light,.7)),1.);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`});
-}
-function rings(id) {
-  const saturn=id==='saturn';const geometry=new T.RingGeometry(saturn?1.25:1.5,saturn?2.34:2.04,144,1);geometry.rotateX(Math.PI/2);
-  return new T.Mesh(geometry,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{localSun:{value:new T.Vector3(-1,.3,0).normalize()}},
-    vertexShader:`varying float r;varying vec3 localPoint;void main(){r=length(position.xz);localPoint=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying float r;varying vec3 localPoint;uniform vec3 localSun;void main(){float variation=.57+.22*sin(84.*r)+.12*sin(220.*r);float gap=smoothstep(.015,.035,abs(r-2.025));float reach=-dot(localPoint,localSun);float shade=reach>0.&&length(localPoint+localSun*reach)<1.? .15:1.;float light=(.32+.68*sqrt(abs(localSun.y)))*shade;gl_FragColor=vec4(vec3(.69,.59,.41)*variation*light,${saturn?'.74*gap':'.3*pow(max(0.,sin(r*91.)),10.)'});
-#include <colorspace_fragment>
-}`}));
-}
-export function createSolarObservationBodies(loader) {
-  const records={};const sphere=new T.SphereGeometry(1,64,40);
-  for(const id of [...planetIds,...moonIds,...minors.keys()]){
-    const group=new T.Group(),axis=new T.Group();group.add(axis);
-    let map;
-    const mapReady={value:giantMoonMaps[id]?0:1};
-    if(giantMoonMaps[id]){map=loader.load(giantMoonMaps[id],()=>{mapReady.value=1;});map.colorSpace=T.SRGBColorSpace;}else map=proceduralMap(id);
-    const material=bodyMaterial(map,id,mapReady),surface=new T.Mesh(sphere,material);axis.add(surface);
-    if(id==='vesta')surface.scale.set(1.08,.86,1.05);
-    if(planetIds.includes(id))axis.rotation.z=tilt[id]*DEG;
-    const ring=id==='saturn'||id==='uranus'?rings(id):null;
-    if(ring)axis.add(ring);
-    records[id]={group,axis,surface,material,ring};
+export function createSolarObservationBodies() {
+  const records = {};
+  const sphere = new T.SphereGeometry(1, 96, 64);
+  for (const id of [...planetIds, ...moonIds, ...minors.keys()]) {
+    const group = new T.Group(), axis = new T.Group();
+    group.add(axis);
+    const light = new T.Vector3();
+    const preview = minors.has(id) ? proceduralMap(id) : null;
+    const body = planets.get(id) ?? moons.get(id) ?? minors.get(id);
+    const material = planetMaterial(id, preview, light, body.color);
+    const surface = new T.Mesh(sphere, material);
+    axis.add(surface);
+    shapePlanet(surface, id);
+    if (id === 'vesta') surface.scale.set(1.08, .86, 1.05);
+    if (planetIds.includes(id)) axis.rotation.z = tilt[id] * DEG;
+    if (id === 'saturn' || id === 'uranus') axis.add(planetRings(id, light));
+    records[id] = {group, surface, light, visible:false};
   }
+  const relative = new T.Vector3();
   return {
-    objects:Object.fromEntries(Object.entries(records).map(([id,r])=>[id,r.group])),
-    update(frame){for(const [id,r] of Object.entries(records)){
-      r.material.uniforms.sunDirection.value.copy(frame.positions.sun).sub(frame.positions[id]).normalize();
-      if(r.ring)r.ring.material.uniforms.localSun.value.copy(r.material.uniforms.sunDirection.value).applyQuaternion(r.axis.quaternion.clone().invert());
-      r.surface.rotation.y=TAU*frame.days/(spin[id]??minors.get(id)?.spinDays??moons.get(id)?.periodDays??1);
-      if(moons.has(id)){const parent=moons.get(id).parent;const relative=frame.positions[id].clone().sub(frame.positions[parent]);r.surface.rotation.y=Math.atan2(relative.x,relative.z)+Math.PI;}
-    }},
+    objects: Object.fromEntries(Object.entries(records).map(([id,r]) => [id, r.group])),
+    update(frame) {
+      for (const [id, record] of Object.entries(records)) {
+        const {group, surface, light} = record;
+        if (group.visible && !record.visible) loadPlanetDetail(id, surface.material);
+        record.visible = group.visible;
+        if (!record.visible) continue;
+        light.copy(frame.positions.sun).sub(frame.positions[id]).normalize();
+        if (moons.has(id)) {
+          const parent = moons.get(id).parent;
+          relative.copy(frame.positions[id]).sub(frame.positions[parent]);
+          surface.rotation.y = Math.atan2(relative.x, relative.z) + Math.PI;
+        } else {
+          surface.rotation.y = TAU * frame.days / (spin[id] ?? minors.get(id).spinDays);
+        }
+      }
+    },
   };
 }
 

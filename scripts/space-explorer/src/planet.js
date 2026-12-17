@@ -39,6 +39,7 @@ export async function loadMaps() {
     texture.anisotropy = 8;
   }
   images[1].colorSpace = T.NoColorSpace;
+  images[1].wrapS = T.RepeatWrapping;
   const [,,, lunarAlbedo, relief] = images;
   lunarAlbedo.wrapS = T.RepeatWrapping;
   relief.colorSpace = T.NoColorSpace;
@@ -93,7 +94,10 @@ const surfaceVertex = `
 varying vec2 tex;
 varying vec3 world;
 varying vec3 direction;
+varying vec3 localSun;
+uniform vec3 lightDir;
 void main() {
+  localSun = normalize(lightDir * mat3(modelMatrix));
   tex = uv;
   world = (modelMatrix * vec4(position, 1.0)).xyz;
   direction = normalize(mat3(modelMatrix) * normal);
@@ -108,6 +112,7 @@ uniform vec3 lightDir;
 uniform float clouds;
 uniform float latLines;
 uniform float mapProjection;
+varying vec3 localSun;
 varying vec2 tex;
 varying vec3 world;
 varying vec3 direction;
@@ -118,22 +123,37 @@ void main() {
   vec3 globeNormal = vec3(cos(latitude) * cos(longitude), sin(latitude), -cos(latitude) * sin(longitude));
   vec3 outward = normalize(mix(direction, globeNormal, mapProjection));
   float incident = dot(outward, lightDir);
-  float sunlit = smoothstep(-.105, .215, incident);
+  float sunlit = smoothstep(-.115, .13, incident);
+  float flux = pow(max(incident, 0.), .72);
   vec3 ground = texture2D(dayMap, tex).rgb;
   vec3 city = texture2D(nightMap, tex).rgb;
-  float cloud = smoothstep(.18, .87, texture2D(cloudsMap, tex).r) * clouds;
-  vec3 day = ground * (.48 + 1.05 * max(incident, 0.0));
-  vec3 night = ground * vec3(.078,.12,.25) + city * vec3(.78,.63,.54) + vec3(.001,.002,.008);
-  night *= 1.0 - cloud * .40;
-  day = mix(day, vec3(.68,.78,.89) * (.50 + .55 * max(incident, 0.0)), cloud * .81);
-
-  vec3 viewSky = normalize(cameraPosition - world);
-  float rim = pow(1.0 - clamp(dot(outward, viewSky), 0.0, 1.0), 3.5) * (1.0 - mapProjection);
-  float water = clamp((ground.b - ground.r) * 11.0, 0.0, 1.0) * (1.0 - cloud);
-  float reflection = pow(max(dot(outward, normalize(viewSky + lightDir)), 0.0), 95.0);
-  vec3 light = mix(night, day, sunlit);
-  light += vec3(.40,.68,.92) * reflection * water * max(incident, 0.0) * .27 * (1.0 - mapProjection);
-  light += vec3(.03,.14,.32) * (.22 + .63 * sunlit) * rim;
+  float cloud = smoothstep(.16, .91, texture2D(cloudsMap, tex).r) * clouds;
+  vec3 viewSky = isOrthographic ? vec3(0.,0.,1.) * mat3(viewMatrix) : normalize(cameraPosition - world);
+  float globe = 1. - mapProjection;
+  float grazing = 1. - clamp(dot(outward,viewSky),0.,1.);
+  float water = smoothstep(.0007, .010, ground.b - max(ground.r,ground.g));
+  vec3 day = ground * (.16 + 1.33*flux);
+  day += vec3(.002,.026,.084) * water * (.15 + .85*flux) * globe;
+  if (mapProjection < .5) {
+    // Project the sunward cloud sample back onto the globe along the local
+    // longitude/latitude tangents. Keep atlas cells and coastlines registered.
+    vec3 east = normalize(vec3(-sin(longitude),0.,-cos(longitude)));
+    vec3 north = cross(globeNormal,east);
+    vec2 shift = vec2(dot(east,localSun),dot(north,localSun)*2.) * .00082 / max(.38, incident);
+    float cover = smoothstep(.22,.86,texture2D(cloudsMap,tex+shift).r);
+    day *= 1. - .43*cover*clouds;
+  }
+  vec3 night = ground * vec3(.028,.047,.105) + city * vec3(1.15,.83,.54) + vec3(.0006,.0012,.005);
+  night *= 1. - cloud * .54;
+  day = mix(day, vec3(.91,.96,1.) * (.105 + .98*flux), cloud * .93);
+  vec3 light = mix(night,day,sunlit);
+  vec3 halfDir = normalize(viewSky + lightDir + vec3(.00001));
+  float glint = pow(max(dot(outward,halfDir),0.),68.);
+  light += vec3(.82,.95,1.) * (.17*glint + .74*pow(glint,6.)) * water * (1.-cloud) * flux * globe;
+  float twilight = exp(-abs(incident)*17.);
+  light += globe * twilight * vec3(.065,.017,.004) * (.13 + grazing);
+  vec3 scatter = vec3(.035,.21,.68)*pow(grazing,2.4) + vec3(.48,.85,1.)*pow(grazing,10.);
+  light += scatter * (.042 + .92*sunlit) * globe;
   vec2 cell = tex * vec2(12.0, 6.0);
   vec2 d = abs(fract(cell + .5) - .5) / max(fwidth(cell), vec2(.0001));
   float grid = (1.0 - smoothstep(.17, 1.0, min(d.x, d.y))) * latLines;
@@ -169,14 +189,19 @@ export function atmosphere(radius) {
       varying vec3 direction;
       void main() {
         vec3 n = normalize(direction);
-        vec3 view = normalize(cameraPosition - world);
-        float limb = pow(1.0 - abs(dot(n, view)), 5.0);
-        float day = smoothstep(-.30,.40,dot(n,lightDir));
-        gl_FragColor = vec4(.16,.48,.94,limb * (.14 + day * .50));
+        vec3 view = isOrthographic ? vec3(0.,0.,1.) * mat3(viewMatrix) : normalize(cameraPosition - world);
+        // Minimum ray altitude in Earth radii. The planet masks the far
+        // surface, leaving a bright thin limb fading into space.
+        vec3 tangent = n - dot(n,view)*view;
+        float height = max(0., length(tangent)*1.055 - 1.);
+        float day = smoothstep(-.23,.37,dot(tangent,lightDir));
+        float glow = .71*exp(-height*165.) + .29*exp(-height*53.);
+        vec3 tint = mix(vec3(.08,.34,1.),vec3(.39,.78,1.),glow);
+        gl_FragColor = vec4(tint, glow*(.13 + .87*day)*(1. - smoothstep(.03,.055,height)));
       }`,
-    transparent: true, depthWrite: false, side: T.FrontSide, blending: T.AdditiveBlending,
+    transparent: true, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending,
   });
-  return new T.Mesh(new T.SphereGeometry(radius * 1.018, 72, 48), material);
+  return new T.Mesh(new T.SphereGeometry(radius * 1.055, 112, 76), material);
 }
 
 // LOLA heights are referenced to a sphere of mean radius 1737.4 km. Use that

@@ -103,13 +103,14 @@ export function createMarkerLayout(stage) {
     if (unchanged) return;
     last = entries;
     previousBounds = bounds;
-    for (const {element, x, y, offset, box} of entries) {
+    for (const {element, x, y, offset, box, radius = 0} of entries) {
       const next = choose({...box, x, y, offset}, width, top, bottom, occupied, anchors);
       occupied.push(next.rect);
       const {dx, dy, distance, angle} = next;
       const previous = box.previous;
       box.previous = next;
-      if (x === box.x && y === box.y && previous?.dx === dx && previous?.dy === dy) continue;
+      if (x === box.x && y === box.y && previous?.dx === dx && previous?.dy === dy && box.radius === radius) continue;
+      box.radius = radius;
       box.x = x;
       box.y = y;
       const style = element.style;
@@ -118,7 +119,12 @@ export function createMarkerLayout(stage) {
       style.setProperty('--offset-x', dx + 'px');
       style.setProperty('--offset-y', dy + 'px');
       style.setProperty('--leader-angle', angle + 'rad');
-      style.setProperty('--leader-length', Math.max(0, distance - 1) + 'px');
+      // A pinpoint marks unresolved targets. For a resolved disk the leader
+      // stops just outside the limb, leaving surface details unobstructed.
+      const inset = radius >= 5 ? radius + 2 : 0;
+      element.toggleAttribute('data-resolved', inset > 0);
+      style.setProperty('--leader-inset', inset + 'px');
+      style.setProperty('--leader-length', Math.max(0, distance - inset - 1) + 'px');
     }
   };
 }

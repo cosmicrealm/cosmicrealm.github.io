@@ -1,8 +1,10 @@
+import {frameHeight} from './camera-frame.js';
+import {loadPlanetDetail, planetMaterial, planetRings, shapePlanet} from './planet-lighting.js';
+import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {TAU, wrap} from './dynamics.js';
 import {GIANT_MOON_MARKERS, GIANT_MOON_SOURCES as DATA_SOURCES, GIANT_MOON_TARGETS, moonPositionKm} from './giant-moon-data.js';
-import {giantMoonMaps} from './giant-moon-maps.js';
 
 export {GIANT_MOON_TARGETS, GIANT_MOON_MARKERS};
 
@@ -10,77 +12,17 @@ export const GIANT_MOON_SOURCES = [
   ...DATA_SOURCES,
   {title: '木星影像 · NASA / JPL / SSI（大红斑增色）', href: 'https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/'},
   {title: '木星卫星影像 · NASA / JPL / USGS', href: 'https://fdp.astrogeology.usgs.gov/fdp/jupiter/'},
+  {title: '天王星内环 · NASA（宽度示意）', href: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html'},
   {title: '土卫二影像 · NASA / JPL / SSI', href: 'https://science.nasa.gov/photojournal/map-of-enceladus/'},
   {title: '泰坦红外底图 · USGS / Cassini ISS · J. Perry 等', href: 'https://astrogeology.usgs.gov/search/map/titan_cassini_iss_near_global_mosaic_450m'},
-  {title: '土星纹理 · Solar System Scope（缩放）', href: 'https://www.solarsystemscope.com/textures/'},
-  {title: '土星纹理许可 · CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/'},
+  {title: '水星、金星云层、火星、土星、天王星和海王星纹理 · Solar System Scope（缩放、渲染调色）', href: 'https://www.solarsystemscope.com/textures/'},
+  {title: '行星纹理许可 · CC BY 4.0', href: 'https://creativecommons.org/licenses/by/4.0/'},
 ];
 
 const KM_PER_UNIT = 100000;
 const sunlight = new T.Vector3(-.68, .47, 1.1).normalize();
 const overviewDirection = new T.Vector3(.32, .66, 1.23).normalize();
 const detailDirection = new T.Vector3(.17, .29, 1.35).normalize();
-const tintByBody = {
-  jupiter: '#ffffff', saturn: '#fff4e0', io: '#fff1bc', europa: '#f5ecdb',
-  ganymede: '#f5e8db', callisto: '#d0b4a5', enceladus: '#e0f4ff', titan: '#f4a252',
-};
-
-function surfaceMaterial(id, loader) {
-  const mapReady = {value: 0};
-  const texture = loader.load(giantMoonMaps[id], () => { mapReady.value = 1; });
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return new T.ShaderMaterial({
-    uniforms: {
-      bodyMap: {value: texture},
-      mapReady,
-      sunDirection: {value: sunlight},
-      tint: {value: new T.Color(tintByBody[id])},
-      titanHaze: {value: id === 'titan' ? 1 : 0},
-      spotContrast: {value: id === 'jupiter' ? 1 : 0},
-      imageGain: {value: id === 'callisto' ? 1.56 : 1.0},
-    },
-    vertexShader: `
-      varying vec2 mappedUv;
-      varying vec3 viewNormal;
-      void main() {
-        mappedUv = uv;
-        viewNormal = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D bodyMap;
-      uniform float mapReady;
-      uniform vec3 sunDirection;
-      uniform vec3 tint;
-      uniform float titanHaze;
-      uniform float spotContrast;
-      uniform float imageGain;
-      varying vec2 mappedUv;
-      varying vec3 viewNormal;
-      void main() {
-        vec3 terrain = tint * .48;
-        if (mapReady > .5) terrain = tint * (0.012 + texture2D(bodyMap, mappedUv).rgb * imageGain);
-        float spot = 1.0 - smoothstep(.4, 1.1, length((mappedUv - vec2(.359, .388)) / vec2(.035, .036)));
-        terrain *= mix(vec3(1.0), vec3(1.17, .77, .65), spot * spotContrast * .82);
-        float sun = dot(normalize(viewNormal), normalize(mat3(viewMatrix) * sunDirection));
-        float limb = 1.0 - max(normalize(viewNormal).z, 0.0);
-        float lit = .081 + 1.22 * pow(max(sun, 0.0), .63);
-        if (titanHaze > .5) {
-          float wisps = .015 * sin(mappedUv.y * 41.0 + 3.0 * sin(mappedUv.x * 6.283)) +
-                        .009 * sin(mappedUv.y * 89.0 + 1.5 * sin(mappedUv.x * 12.566));
-          terrain = mix(terrain, tint * (.58 + wisps), .86);
-          terrain += vec3(.32, .135, .042) * pow(limb, 3.0) * (.55 + .45 * max(sun, 0.0));
-        }
-        gl_FragColor = vec4(terrain * lit, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-}
-
 function titanAtmosphere(sphere) {
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
@@ -109,45 +51,6 @@ function titanAtmosphere(sphere) {
   return mesh;
 }
 
-function saturnRings() {
-  const geometry = new T.RingGeometry(1.25, 2.33, 192, 2);
-  geometry.rotateX(Math.PI / 2);
-  const material = new T.ShaderMaterial({
-    side: T.DoubleSide, transparent: true, depthWrite: false,
-    uniforms: {sunDirection: {value: sunlight}},
-    vertexShader: `
-      varying vec3 ringPosition;
-      void main() {
-        ringPosition = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 sunDirection;
-      varying vec3 ringPosition;
-      void main() {
-        float r = length(ringPosition.xz);
-        float division = smoothstep(.021, .039, abs(r - 2.012));
-        float enckeGap = .63 + .37 * smoothstep(.001, .005, abs(r - 2.257));
-        float innerVeil = mix(.27, .78, smoothstep(1.49, 1.55, r));
-        float outerVeil = 1.0 - .42 * smoothstep(2.04, 2.07, r);
-        float thinBands = 1.0 - smoothstep(.002, .012, fwidth(r));
-        float lines = .73 + .11 * sin(193. * r) + .075 * thinBands * sin(540. * r + .45 * sin(117. * r));
-        float wideBands = .59 + .25 * sin(r * 25.) + .12 * sin(r * 78.);
-        float edge = smoothstep(1.245, 1.288, r) * (1.0 - smoothstep(2.302, 2.33, r));
-        float behind = dot(ringPosition, sunDirection);
-        float closest = length(ringPosition - behind * sunDirection);
-        float shadow = (1. - step(0., behind)) * (1. - smoothstep(.91, 1.05, closest));
-        vec3 dust = mix(vec3(.39, .30, .20), vec3(.92, .80, .61), wideBands);
-        gl_FragColor = vec4(dust * (1.0 - .89 * shadow), innerVeil * outerVeil * lines * division * enckeGap * edge);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  return new T.Mesh(geometry, material);
-}
-
 function makeOrbit(item) {
   const samples = Array.from({length: 256}, (_, i) =>
     new T.Vector3(...moonPositionKm(item, item.periodDays * i / 256)).multiplyScalar(1 / KM_PER_UNIT));
@@ -169,6 +72,7 @@ function ruler(camera, width) {
 
 export function createGiantMoons(renderer, canvas, _maps, onTarget) {
   const scene = new T.Scene();
+  addCelestialSky(scene);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .0001, 190);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -178,15 +82,14 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
   controls.minZoom = .46;
   controls.maxZoom = 32;
 
-  const loader = new T.TextureLoader();
   const sphere = new T.SphereGeometry(1, 84, 52);
   const bodies = new Map();
   for (const item of GIANT_MOON_TARGETS) {
     const root = new T.Group();
-    const globe = new T.Mesh(sphere, surfaceMaterial(item.id, loader));
-    if (item.polarRadiusKm) globe.scale.y = item.polarRadiusKm / item.equatorialRadiusKm;
+    const globe = new T.Mesh(sphere, planetMaterial(item.id, null, sunlight, item.color));
+    shapePlanet(globe, item.id);
     root.add(globe);
-    if (item.id === 'saturn') root.add(saturnRings());
+    if (item.id === 'saturn') root.add(planetRings(item.id, sunlight));
     if (item.id === 'titan') root.add(titanAtmosphere(sphere));
     scene.add(root);
     const track = item.parent ? makeOrbit(item) : null;
@@ -217,6 +120,7 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
         if (track) track.visible = false;
         continue;
       }
+      if (lastTarget !== current.item.id) loadPlanetDetail(item.id, globe.material);
       const radius = real ? (item.equatorialRadiusKm ?? item.radiusKm) / KM_PER_UNIT : item.diagramRadius;
       root.scale.setScalar(radius);
       bodies.get(item.id).radius = radius;
@@ -243,7 +147,8 @@ export function createGiantMoons(renderer, canvas, _maps, onTarget) {
     const systemRadius = real ? outer.axisKm / KM_PER_UNIT : outer.diagramAxis;
     const contentWidth = satellite ? current.radius * 3.14 : systemRadius * 2.39;
     const contentHeight = satellite ? contentWidth : systemRadius * 1.72;
-    const widthAtOne = Math.max(contentWidth, contentHeight * aspect);
+    const safeHeight = frameHeight(camera, canvas, width, height);
+    const widthAtOne = Math.max(contentWidth, contentHeight * width / safeHeight);
     camera.left = -widthAtOne / 2;
     camera.right = widthAtOne / 2;
     camera.top = widthAtOne / aspect / 2;

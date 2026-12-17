@@ -1,3 +1,6 @@
+import {frameHeight} from './camera-frame.js';
+import {equatorialRadius, loadPlanetDetail, planetMaterial, planetRings, shapePlanet} from './planet-lighting.js';
+import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EARTH_RADIUS, EARTH_YEAR, SUN_DISTANCE, SUN_RADIUS, TAU, wrap} from './dynamics.js';
@@ -27,17 +30,17 @@ export const SOLAR_OBJECTS = [...planets, ...SOLAR_MINOR_OBJECTS];
 
 // The default view spreads out the rocky planets and enlarges all of the spheres.
 const illustratedDistances = [0, 1.52, 2.50, 3.48, 4.57, 6.66, 9.0, 11.50, 14.11];
-const illustratedRadii = [.83, .17, .23, .26, .20, .62, .50, .34, .32];
+const illustratedRadii = [.92, .17, .23, .26, .20, .62, .50, .38, .37];
 const phases = [0, .83, -1.17, 0, 2.44, -.53, 1.26, -2.31, 2.82];
 const tilts = [0, 0.034, 177.4, 23.4, 25.2, 3.1, 26.7, 97.8, 28.3];
 const spinDays = [25.38, 58.65, -243.02, .99727, 1.02596, .4135, .444, -.7183, .6713];
-const spinOffsets = {jupiter: 1.58};
+const spinOffsets = {jupiter: 2.86};
 const planeGuideOrbitOpacity = {earth: .93, mercury: .96};
 const eclipticEdgeOffsets = {sun: [-17, 18], mercury: [-18, 43], earth: [-20, -36]};
-const companionSpans = {earth: 3.9, jupiter: 4.25, saturn: 4.45};
+const companionSpans = {earth: 3.55, jupiter: 3.15, saturn: 3.45};
 const jupiterStormColor = [223, 109, 74];
 const unit = (km) => km / SUN_DISTANCE;
-const overviewDirection = new T.Vector3(.20, 1.43, 1.65).normalize();
+const overviewDirection = new T.Vector3(.12, 1.1, 1.74).normalize();
 const detailDirection = new T.Vector3(.2, .42, 1).normalize();
 
 function mapIllustratedRadius(au) {
@@ -99,7 +102,7 @@ function surfaceTexture(id) {
       const longitude = x / width * TAU;
       const eddy = Math.sin(5 * longitude + latitude * 7) * Math.cos(latitude * 12 - 2 * longitude);
       const grain = Math.sin(longitude * 75 + latitude * 121) * Math.cos(latitude * 233 - longitude * 37);
-      const spotX = (longitude - 3.9) / .37;
+      const spotX = (longitude - .359 * TAU) / .23;
       const spotY = (latitude - .33) / .13;
       const spotRadius = jupiter ? Math.hypot(spotX, spotY) : 0;
       const cyclonicFlow = jupiter ? .72 * Math.exp(-((spotRadius - 1.18) ** 2) * 1.75) : 0;
@@ -147,68 +150,65 @@ function surfaceTexture(id) {
   return texture;
 }
 
-function planetMaterial(texture) {
-  return new T.ShaderMaterial({
-    uniforms: {surfaceMap: {value: texture}, solarDirection: {value: new T.Vector3()}},
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 outward;
-      void main() {
-        vUv = uv;
-        outward = normalize(mat3(modelMatrix) * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      uniform sampler2D surfaceMap;
-      uniform vec3 solarDirection;
-      varying vec2 vUv;
-      varying vec3 outward;
-      void main() {
-        float lit = max(dot(normalize(outward), solarDirection), 0.);
-        vec3 rock = texture2D(surfaceMap, vUv).rgb;
-        gl_FragColor = vec4(rock * (.075 + .98 * pow(lit, .68)), 1.);
-        #include <colorspace_fragment>
-      }`,
-  });
+// A soft locator behind small, backlit disks keeps them legible against
+// the galaxy. It is never used for true-scale or individual body views.
+function locatorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const halo = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  halo.addColorStop(0, '#ffffffcc');
+  halo.addColorStop(.28, '#ffffff72');
+  halo.addColorStop(.45, '#ffffff2c');
+  halo.addColorStop(.69, '#ffffff0d');
+  halo.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0,0,128,128);
+  return new T.CanvasTexture(canvas);
 }
 
-function makeRings() {
-  const geometry = new T.RingGeometry(1.25, 2.34, 144, 1);
-  geometry.rotateX(Math.PI / 2);
-  const material = new T.ShaderMaterial({
-    side: T.DoubleSide, transparent: true, depthWrite: false,
-    vertexShader: `
-      varying float ringRadius;
-      void main() {
-        ringRadius = length(position.xz);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      varying float ringRadius;
-      void main() {
-        float divisions = smoothstep(.022, .033, abs(ringRadius - 2.025));
-        float variation = .63 + .25*sin(25.*ringRadius) + .12*sin(194.*ringRadius);
-        vec3 dust = mix(vec3(.26, .19, .13), vec3(.73,.61,.43), variation);
-        float opacity = (ringRadius > 1.51 ? .72 : .36) * divisions;
-        gl_FragColor = vec4(dust, opacity);
-        #include <colorspace_fragment>
-      }`,
-  });
-  return new T.Mesh(geometry, material);
-}
-
-function makeOrbit(color, orbitRotation) {
+function makeOrbit(color, orbitRotation, center) {
   const points = Array.from({length: 384}, (_, index) => {
     const angle = index / 384 * TAU;
     return new T.Vector3(Math.cos(angle), 0, -Math.sin(angle)).applyQuaternion(orbitRotation);
   });
-  const path = new T.LineLoop(new T.BufferGeometry().setFromPoints(points),
-    new T.LineBasicMaterial({color, transparent: true, opacity: .33, depthWrite: false}));
-  return path;
+  // Derive phase from the actual position vector. This works for the live
+  // elliptical orbit too, regardless of its sampling or epoch.
+  return new T.LineLoop(new T.BufferGeometry().setFromPoints(points), new T.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    uniforms:{
+      color:{value:new T.Color(color)}, opacity:{value:.32}, trail:{value:1},
+      center:{value:center}, radius:{value:1},
+    },
+    vertexShader: `
+      uniform vec3 center;
+      uniform float radius;
+      varying vec3 radial;
+      varying vec2 offset;
+      void main() {
+        radial = normalize(position);
+        vec4 eye = modelViewMatrix * vec4(position,1.);
+        offset = (eye.xy - (viewMatrix * vec4(center,1.)).xy) / radius;
+        gl_Position = projectionMatrix * eye;
+      }`,
+    fragmentShader: `
+      uniform vec3 center, color;
+      varying vec2 offset;
+      uniform float opacity, trail;
+      varying vec3 radial;
+      void main() {
+        vec3 r = normalize(radial), heading = normalize(center);
+        float clearDisk = smoothstep(1.02, 1.32, length(offset));
+        float tail = step(0., cross(r,heading).y) * pow(max(0.,dot(r,heading)), 4.) * trail;
+        gl_FragColor = vec4(mix(color,vec3(1.),tail*.43), (opacity + tail*.62) * clearDisk);
+        #include <colorspace_fragment>
+      }`,
+  }));
 }
 
 export function createSolarSystem(renderer, canvas, maps, onPlanet) {
   const scene = new T.Scene();
+  addCelestialSky(scene);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .001, 150);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -218,7 +218,8 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
   controls.maxZoom = 160;
   controls.enabled = false;
 
-  const sphere = new T.SphereGeometry(1, 56, 36);
+  const sphere = new T.SphereGeometry(1, 96, 64);
+  const softLight = locatorTexture();
   const bodies = planets.map((object, index) => {
     const group = new T.Group();
     const axis = new T.Group();
@@ -227,21 +228,34 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     axis.quaternion.premultiply(orbitRotation);
     group.add(axis);
     const globe = object.id === 'earth' ? makeEarth(maps, 1, 64) : null;
-    const photosphere = index === 0 ? makeSun(1) : null;
-    const surface = photosphere?.surface ?? globe?.surface ?? new T.Mesh(sphere, planetMaterial(surfaceTexture(object.id)));
+    const photosphere = index === 0 ? makeSun(1, {loops:true}) : null;
+    const surface = photosphere?.surface ?? globe?.surface ?? new T.Mesh(sphere, planetMaterial(object.id, surfaceTexture(object.id)));
     const rotating = photosphere?.group ?? globe?.group ?? surface;
     axis.add(rotating);
-    if (object.id === 'saturn') axis.add(makeRings());
+    shapePlanet(surface, object.id);
+    if (object.id === 'saturn' || object.id === 'uranus') {
+      axis.add(planetRings(object.id, surface.material.uniforms.solarDirection.value));
+    }
     scene.add(group);
-    const trace = index ? makeOrbit(object.color, orbitRotation) : null;
-    if (trace) scene.add(trace);
-    return {object, group, axis, teachingAxis: axis.quaternion.clone(), rotating, surface, photosphere, trace,
+    const trace = index ? makeOrbit(object.color, orbitRotation, group.position) : null;
+    let locator;
+    if (trace) {
+      locator = new T.Sprite(new T.SpriteMaterial({
+        map:softLight, color:object.color, transparent:true, toneMapped:false, depthWrite:false,
+        opacity:.75, blending:T.AdditiveBlending,
+      }));
+      locator.scale.setScalar(6.1);
+      locator.renderOrder = -1;
+      group.add(locator);
+      scene.add(trace);
+    }
+    return {object, group, axis, teachingAxis: axis.quaternion.clone(), rotating, surface, photosphere, trace, locator,
       orbitRotation, teachingOrbit: trace?.geometry, radius: 1, distance: 0};
   });
 
   const minorBodies = createMinorBodies(scene, mapIllustratedRadius);
   const ecliptic = createEclipticGuide(scene);
-  const companions = createSolarCompanions(scene);
+  const companions = createSolarCompanions(scene, maps[3]);
   const subjects = [...bodies, ...minorBodies.bodies];
   const lookup = new Map(subjects.map((body) => [body.object.id, body]));
   const previousFocus = new T.Vector3();
@@ -259,6 +273,8 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
   let lastWidth = 0, lastHeight = 0;
   let frustumSpan = 0;
   let markers = [];
+  let approach;
+  controls.addEventListener('start', () => { approach = null; });
   let press;
 
   function getPlaneView(state) {
@@ -289,8 +305,8 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     // orthographic close-up. Restore the wider context when zooming back out.
     const closeUp = !trueScale && camera.zoom > .55 && planets.some(body => body.id === state.solarPlanet);
     const visualOrbits = state.solarOrbits !== false && state.solarPlanet !== 'sun';
-    bodies.forEach(({group, axis, teachingAxis, rotating, surface, photosphere, trace, object, orbitRotation}, index) => {
-      const radius = trueScale ? unit(object.radiusKm) : illustratedRadii[index];
+    bodies.forEach(({group, axis, teachingAxis, rotating, surface, photosphere, trace, locator, object, orbitRotation}, index) => {
+      const radius = trueScale ? unit(equatorialRadius(object)) : illustratedRadii[index];
       const distance = trueScale ? object.meanAu : illustratedDistances[index];
       const angle = index ? phases[index] + TAU * wrap(state.days ?? 0, object.periodDays) / object.periodDays : 0;
       bodies[index].radius = radius;
@@ -314,10 +330,14 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
           + (spinOffsets[object.id] ?? 0);
       }
       if (trace) {
+        locator.visible = !trueScale && !planeView && state.solarPlanet === 'all';
         trace.visible = (visualOrbits || !!planeView) && group.visible;
         trace.scale.setScalar(snapshot ? 1 : distance);
-        trace.material.color.set(planeView && object.id === 'mercury' ? '#ffd38f' : object.color);
-        trace.material.opacity = planeView ? planeGuideOrbitOpacity[object.id] ?? .45 : .33;
+        const uniforms = trace.material.uniforms;
+        uniforms.radius.value = radius;
+        uniforms.color.value.set(planeView && object.id === 'mercury' ? '#ffd38f' : object.color);
+        uniforms.opacity.value = planeView ? planeGuideOrbitOpacity[object.id] ?? .45 : .32;
+        uniforms.trail.value = !planeView && state.solarPlanet === 'all' ? 1 : 0;
         trace.renderOrder = planeView ? 1 : 0;
       }
       if (object.id === 'earth') surface.material.uniforms.lightDir.value.copy(group.position).negate().normalize();
@@ -347,8 +367,11 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     lastWidth = width;
     lastHeight = height;
     const aspect = width / height;
-    const verticalFactor = lookup.has(previousPlanet) ? 1 : previousPlaneView === 'edge' ? .54 : .72;
-    const spanX = Math.max(frustumSpan, frustumSpan * verticalFactor * aspect);
+    const verticalFactor = lookup.has(previousPlanet) ? 1 : previousPlaneView === 'edge' ? .54
+      : previousPlaneView || previousScale === 'true' ? .72 : .64;
+    const withMoons = companionSpans[previousPlanet] && previousScale !== 'true';
+    const safeHeight = frameHeight(camera, canvas, width, height);
+    const spanX = Math.max(frustumSpan, frustumSpan * (withMoons ? .73 : verticalFactor) * width / safeHeight);
     const spanY = spanX / aspect;
     camera.left = -spanX / 2;
     camera.right = spanX / 2;
@@ -363,6 +386,10 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       controls.update();
       controls.enableDamping = true;
     }
+    // The short arrival only runs when changing targets. A pan, wheel,
+    // pinch or zoom button immediately gives the camera back to the user.
+    const arriving = previousPlanet && previousPlanet !== state.solarPlanet && !state.reduced;
+    approach = null;
     camera.zoom = 1;
     updateBodies(state);
     previousPlanet = state.solarPlanet;
@@ -376,9 +403,11 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
     previousFocus.copy(controls.target);
     const distance = subject ? Math.max(subject.radius * 9, (subject.frameSpan ?? 0) * .84) : trueScale ? 91 : 41;
     frameDirection.copy(subject ? detailDirection : ECLIPTIC_CAMERAS[previousPlaneView] ?? overviewDirection);
-    if (subject?.object.id === 'jupiter') {
-      frameDirection.copy(subject.group.position).negate().normalize().applyAxisAngle(T.Object3D.DEFAULT_UP, -.25);
-      frameDirection.y += .16;
+    if (subject?.trace) {
+      loadPlanetDetail(subject.object.id, subject.surface.material);
+      // Start above the illuminated hemisphere, with enough phase to see the terminator.
+      frameDirection.copy(subject.group.position).negate().normalize().applyAxisAngle(T.Object3D.DEFAULT_UP, -.74);
+      frameDirection.y += subject.object.id === 'saturn' ? -.035 : .19;
       frameDirection.normalize();
     }
     if (subject?.object.kind === 'comet') {
@@ -389,11 +418,18 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       frameDirection.normalize().addScaledVector(cometOutward, -.34).normalize();
     }
     camera.position.copy(controls.target).addScaledVector(frameDirection, distance);
+    if (arriving && (subject?.trace || subject?.photosphere)) {
+      approach = {start: performance.now(), offset: frameDirection.clone().multiplyScalar(distance)};
+    }
     camera.near = Math.max(1e-8, distance * .00008);
-    camera.far = Math.max(125, distance * 3);
-    frustumSpan = subject ? subject.frameSpan ?? subject.radius * (subject.object.id === 'saturn' ? 5.85 : 3.65) : trueScale ? 77 : 37.5;
+    // At a real-scale close-up, a solar-system-sized depth range would
+    // quantize the orbital guide into the front of a rocky planet.
+    camera.far = trueScale && subject ? distance * 8 : Math.max(125, distance * 3);
+    const framing = {saturn: 5.34, uranus: 4.6};
+    frustumSpan = subject ? subject.frameSpan ?? subject.radius * (framing[subject.object.id] ?? 3.05)
+      : trueScale ? 77 : previousPlaneView ? 37.5 : 31.6;
     if (previousPlaneView === 'edge') frustumSpan = bodies[4].distance * 2.43;
-    else if (!trueScale && companionSpan) frustumSpan = Math.max(frustumSpan, companionSpan);
+    else if (!trueScale && companionSpan) frustumSpan = companionSpan;
     resizeFrustum(width, height);
     controls.update();
   }
@@ -420,7 +456,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
   canvas.addEventListener('pointercancel', () => { press = undefined; });
 
   return {
-    setEnabled(enabled) { controls.enabled = enabled; },
+    setEnabled(enabled) { controls.enabled = enabled; if (!enabled) approach = null; },
     setInteraction(mode) {
       const pan = mode === 'pan';
       controls.enablePan = pan;
@@ -428,6 +464,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
       controls.touches.ONE = pan ? T.TOUCH.PAN : T.TOUCH.ROTATE;
     },
     zoom(factor) {
+      approach = null;
       camera.zoom = T.MathUtils.clamp(camera.zoom * factor, controls.minZoom, controls.maxZoom);
       camera.updateProjectionMatrix();
     },
@@ -448,7 +485,17 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         camera.position.add(motion);
         previousFocus.copy(focus);
       }
+      if (approach) {
+        const t = Math.min(1, (performance.now() - approach.start) / 850);
+        const ease = (1 - t) ** 3;
+        camera.position.copy(approach.offset).applyAxisAngle(T.Object3D.DEFAULT_UP, .23 * ease).add(controls.target);
+        camera.zoom = 1 - .37 * ease;
+        camera.updateProjectionMatrix();
+        if (t === 1) approach = null;
+      }
       controls.update();
+      // OrbitControls restores the physical up axis on every update.
+      if (!subject && !planeView && state.solarScale !== 'true') camera.rotateZ(.20);
       camera.updateMatrixWorld();
       minorBodies.updateTails(state.days ?? 0, camera);
       const pixelsPerUnit = width * camera.zoom / (camera.right - camera.left);
@@ -460,7 +507,7 @@ export function createSolarSystem(renderer, canvas, maps, onPlanet) {
         const offset = planeView === 'edge' ? eclipticEdgeOffsets[object.id]
           : object.id === 'comet-hale-bopp' ? [-80, -22] : undefined;
         return {id: object.id, name: object.name, color: object.color, x: (screen.x + 1) * width / 2,
-          y: (1 - screen.y) * height / 2, visible, offset, radiusPx:(radius ?? 0) * pixelsPerUnit};
+          y: (1 - screen.y) * height / 2, visible, offset, radiusPx:markerPosition ? 0 : (radius ?? 0) * pixelsPerUnit};
       });
       markers.push(...companions.markers(camera, width, height));
       markers.push(...ecliptic.project(camera, width, height, planeView));

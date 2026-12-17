@@ -94,12 +94,12 @@ function surface(part, name, rgb, foil) {
   let metalness = .21;
   const coating = /mli|alum|smli|silver|pink/.test(name);
   if (name === 'mirror_blinn') {
-    color.set('#e9c878'); roughness = .21; metalness = 1;
+    color.set('#ffcf70'); roughness = .185; metalness = 1;
   } else if (name === 'omnimirror_blinn') {
     color.set('#d9e5e8'); roughness = .16; metalness = .96;
   } else if (shieldPattern.test(part)) {
     const tint = name.includes('pink') ? '#ca9ab9' : '#a4b1c2';
-    color.set(tint); roughness = .255; metalness = .94;
+    color.set(tint); roughness = .235; metalness = .94;
   } else if (name.includes('sacells')) {
     color.set('#26377f'); roughness = .24; metalness = .49;
   } else if (name.includes('carbon') || name.includes('blk') || name.includes('black')) {
@@ -112,7 +112,7 @@ function surface(part, name, rgb, foil) {
   const membrane = shieldPattern.test(part);
   return new T.MeshStandardMaterial({
     color, metalness, roughness, side: membrane ? T.DoubleSide : T.FrontSide,
-    bumpMap: membrane ? foil : null, bumpScale: membrane ? .038 : 0,
+    bumpMap: membrane ? foil : null, bumpScale: membrane ? .082 : 0,
   });
 }
 

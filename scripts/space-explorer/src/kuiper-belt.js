@@ -1,3 +1,4 @@
+import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
@@ -77,6 +78,7 @@ function belt() {
 
 export function createKuiperBelt(renderer,canvas,maps,onTarget) {
   const scene=new T.Scene(),global=new T.Group(),local=new T.Group();scene.add(global,local);
+  addCelestialSky(scene);
   const camera=new T.OrthographicCamera(-65,65,45,-45,.001,3000);
   const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.13;controls.enabled=false;controls.minZoom=.35;controls.maxZoom=80;
   scene.add(new T.AmbientLight('#c9d6f2',.35));const sunlight=new T.DirectionalLight('#fff0dd',3);sunlight.position.set(-40,30,60);scene.add(sunlight);const solarLight=new T.PointLight('#fff0dd',3,0,0);global.add(solarLight);

@@ -1,3 +1,5 @@
+import {frameHeight} from './camera-frame.js';
+import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {rng} from '../vendor/teardown/util.js';
@@ -281,6 +283,7 @@ const spotPositionAt = (fraction) => {
 
 export function createSolarWeather(renderer, canvas) {
   const scene = new T.Scene();
+  addCelestialSky(scene);
   const sun = makeSun(1);
   const windPoints = createWind(750, false);
   const windStreaks = createWind(390, true);
@@ -325,7 +328,8 @@ export function createSolarWeather(renderer, canvas) {
     const spotFocus = currentEvent === 'spots';
     const heightSpan = windFocus ? 6.4 : spotFocus ? 3.13 : 3.9;
     const minimumWidth = windFocus ? 3.75 : spotFocus ? 2.72 : 3.76;
-    const span = Math.max(minimumWidth, heightSpan * width / height);
+    const safeHeight = frameHeight(camera, canvas, width, height);
+    const span = Math.max(minimumWidth, heightSpan * width / safeHeight);
     camera.left = -span / 2;
     camera.right = span / 2;
     camera.top = span * height / width / 2;

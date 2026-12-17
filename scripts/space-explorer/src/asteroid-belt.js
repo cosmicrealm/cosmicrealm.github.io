@@ -102,7 +102,7 @@ export function makeAsteroidBelt(scene, mapRadius, object) {
         float radius = mix(axes.x, axes.y, illustrated);
         vec3 point = radius * vec3(x * cos(node) - y * sin(node), transverse * sin(orbit.y), -x * sin(node) - y * cos(node));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(point, 1.);
-        gl_PointSize = particle.x * dpr * mix(.86, 1.325, emphasis);
+        gl_PointSize = particle.x * dpr * mix(1.15, 1.85, emphasis);
         style = particle;
       }`,
     fragmentShader: `
@@ -110,10 +110,11 @@ export function makeAsteroidBelt(scene, mapRadius, object) {
       varying vec3 style;
       void main() {
         vec2 point = (gl_PointCoord - vec2(.5)) * 2.;
-        float shape = 1. - smoothstep(.15, 1., length(point * vec2(1., 1.07)));
-        vec3 rock = mix(vec3(.30, .34, .41), vec3(.98, .70, .44), style.y);
+        float shape = 1. - smoothstep(.18, 1., length(point * vec2(1., 1.07)));
+        float lit = clamp(.83 - dot(point, vec2(.51, .38)), .18, 1.2);
+        vec3 rock = mix(vec3(.35, .46, .66), vec3(1., .65, .33), style.y);
         float energy = (.18 + .51 * style.z) * (.74 + .26 * style.y);
-        gl_FragColor = vec4(rock * (.8 + point.x * .16 - point.y * .17), shape * energy * mix(.66, .95, emphasis));
+        gl_FragColor = vec4(rock * lit, shape * energy * mix(.78, 1., emphasis));
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false,

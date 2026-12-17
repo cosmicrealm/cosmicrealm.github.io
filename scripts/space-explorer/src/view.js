@@ -1,8 +1,9 @@
+import {frameHeight} from './camera-frame.js';
+import {addCelestialSky} from './celestial-sky.js';
 import {createMarkerLayout} from './marker-layout.js';
 import {annotateText} from './english-annotations.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {rng} from '../vendor/teardown/util.js';
 import {TAU, DEG, EARTH_RADIUS, MOON_RADIUS, SUN_RADIUS, SUN_DISTANCE, L2_DISTANCE, KM_PER_UNIT, HALO_PERIOD, MOON_PERIOD, HUBBLE_PERIOD, EARTH_YEAR, illumination, hubbleAt, moonAt, webbAt} from './dynamics.js';
 import {atmosphere, earthMaterial, loadMaps, ensureMapDetail, makeEarth, makeMoon} from './planet.js';
 import {PARTS, loadWebb} from './webb.js';
@@ -35,28 +36,6 @@ const lessonOffsets = {
   launch: [-51, 12], object: [10, -29],
 };
 
-function addStars(scene) {
-  const random = rng(1818);
-  for (const [total, size, opacity] of [[1250, .92, .52], [130, 1.7, .74]]) {
-    const vertices = [];
-    const colors = [];
-    for (let i = 0; i < total; i++) {
-      const y = 2 * random() - 1;
-      const angle = random() * TAU;
-      const r = Math.sqrt(1 - y * y);
-      vertices.push(465 * r * Math.cos(angle), 465 * y, 465 * r * Math.sin(angle));
-      const shade = .38 + random() * .58;
-      colors.push(shade * .74, shade * .87, shade);
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    scene.add(new T.Points(geometry, new T.PointsMaterial({
-      size, sizeAttenuation: false, vertexColors: true, transparent: true, opacity, depthWrite: false,
-    })));
-  }
-}
-
 function line(points, color, opacity) {
   return new T.Line(new T.BufferGeometry().setFromPoints(points),
     new T.LineBasicMaterial({color, transparent: true, opacity, depthWrite: false}));
@@ -64,14 +43,18 @@ function line(points, color, opacity) {
 
 function makeReflectionEnvironment(renderer) {
   const room = new T.Scene();
-  room.background = new T.Color('#8c8290').multiplyScalar(1.38);
+  // Keep dark space between the softboxes: the change in reflected light
+  // as the model turns distinguishes polished mirrors from wrinkled foil.
+  room.background = new T.Color('#394255');
   const cards = [
-    [[-3, 6, -7], 8, 5, '#fff0dd', 3.1],
-    [[4, 1, -6], 2.6, 8, '#ecf4ff', 3.0],
-    [[-6, -1, -2], 1.3, 5.4, '#9fbfff', 2.7],
-    [[0, -6, 1], 7, 3.2, '#eec9da', 2.25],
-    [[1, 7, 5], 7, 3.5, '#bfd9ff', 3.5],
-    [[5, -1, 4], 3, 5, '#f6cfad', 2.0],
+    [[-3, 6, -7], 7.4, 4.2, '#fff0dc', 2.1],
+    [[4.3, -1, -6], 2.1, 6.5, '#fff2da', 1.89],
+    [[1, -1, -7], .64, 8, '#c1dfff', 2.3],
+    [[-6, -1, -2], 1.1, 5.4, '#a8c3ff', 2.5],
+    [[0, -6, 1], 7, 2.6, '#ffc8da', 1.45],
+    [[1, 7, 5], 6, 3.2, '#bdd9ff', 2.8],
+    [[5, -1, 4], 2, 5, '#f6cfad', 1.85],
+    [[4, 1.2, 6], 1.1, 6, '#e4f2ff', 1.8],
   ];
   for (const [position, w, h, color, strength] of cards) {
     const card = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({
@@ -110,9 +93,9 @@ function bodyLight(renderer, scene, environment) {
   camera.near = 6; camera.far = 70;
   sun.shadow.normalBias = .034;
   sun.shadow.bias = -.00018;
-  const key = light(scene, '#ffedd5', 2.25, [-16, 21, -18]);
-  const edge = light(scene, '#94baff', 1.65, [12, 12, 13]);
-  const fill = light(scene, '#ffe8de', .66, [-6, -8, -14]);
+  const key = light(scene, '#ffedd5', 2.6, [-16, 21, -18]);
+  const edge = light(scene, '#90bcff', 2.4, [12, 12, 13]);
+  const fill = light(scene, '#ffe8de', .39, [-6, -8, -14]);
   const hemispheric = new T.HemisphereLight('#dde7ff', '#554450', 1.08);
   scene.add(hemispheric);
   return function changeLighting(preset) {
@@ -121,8 +104,8 @@ function bodyLight(renderer, scene, environment) {
     renderer.shadowMap.enabled = realSun;
     key.visible = edge.visible = fill.visible = !realSun;
     scene.environment = realSun ? null : environment.texture;
-    scene.environmentIntensity = .95;
-    hemispheric.intensity = realSun ? .17 : 1.08;
+    scene.environmentIntensity = .77;
+    hemispheric.intensity = realSun ? .17 : .52;
   };
 }
 
@@ -190,7 +173,7 @@ export async function createView(
   moonScene.add(closeMoon);
 
   const space = new T.Scene();
-  addStars(space);
+  for (const scene of [space, globeScene, moonScene, body, hubbleScene]) addCelestialSky(scene);
   const earth = makeEarth(maps, unit(EARTH_RADIUS), 104);
   const lowOrbitAir = atmosphere(unit(EARTH_RADIUS));
   const moon = makeMoon(maps[3], unit(MOON_RADIUS), 26);
@@ -324,6 +307,9 @@ export async function createView(
     if (width === w && height === h && !modeChange) return;
     width = w; height = h;
     renderer.setSize(w, h, false);
+    const available = frameHeight(perspective, canvas, w, h);
+    // Fit the short edge without moving a user's orbit target on resize.
+    perspective.zoom = Math.min(w, available) / h;
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     sizeCamera(mapCamera, 4.45, w, h, 2.28);
@@ -381,17 +367,16 @@ export async function createView(
     }
     finishInteraction(bodyControls);
     const partMode = mode === 'parts';
-    const narrow = Math.max(.53, Math.min(1, width / height));
     perspective.up.set(0, 1, 0);
     if (mode === 'hubble') {
       const viewpoint = state.hubbleView === 'tube' ? [.56, 1.55, 1.15] : [.97, .47, 1.33];
       perspective.fov = 38;
-      let range = 26.2 * (1 + .34 * hubbleAmount) / narrow;
+      let range = 26.2 * (1 + .34 * hubbleAmount);
       bodyControls.target.set(0, 0, 0);
       if (hubble && state.hubbleIsolate && state.hubblePart) {
         const focus = hubble.focusBounds(state.hubblePart, state.hubbleExplode).getBoundingSphere(new T.Sphere());
         bodyControls.target.copy(focus.center);
-        range = Math.max(2.6, focus.radius * 3.6 / narrow);
+        range = Math.max(2.6, focus.radius * 3.6);
       }
       perspective.position.copy(vec(viewpoint).normalize().multiplyScalar(range).add(bodyControls.target));
       bodyControls.minDistance = 1.65;
@@ -401,27 +386,28 @@ export async function createView(
         near: [1.0, .105, -.055], far: [-1.0, .055, .07], south: [.055, -1.0, -.035],
       }[state.moonView];
       perspective.fov = 34;
-      perspective.position.copy(vec(viewpoint).normalize().multiplyScalar(4.08 / Math.max(.81, narrow)));
+      perspective.position.copy(vec(viewpoint).normalize().multiplyScalar(4.08));
       bodyControls.target.set(0, 0, 0);
       bodyControls.minDistance = 1.24; bodyControls.maxDistance = 9;
     } else if (!partMode) {
       perspective.fov = 38;
-      perspective.position.set(-1.96, 1.12, -3.08).multiplyScalar(1 / Math.max(.86, narrow));
+      perspective.position.set(-1.96, 1.12, -3.08);
       bodyControls.target.set(0, 0, 0);
       bodyControls.minDistance = 1.28; bodyControls.maxDistance = 9;
     } else {
       const framing = view === 'back' ? [1.00, .66, 1.07]
-        : view === 'hot' ? [.51, -1.08, -.68] : [-.78, .24, -1.02];
+        : view === 'hot' ? [.51, -1.08, -.68] : [-.71, .21, -1.08];
       perspective.fov = 36;
-      const distance = view === 'hot' ? 45 : view === 'back' ? 41 : 34.25;
+      const distance = view === 'hot' ? 45 : view === 'back' ? 41 : 29.4;
       bodyControls.target.set(0, .43 + state.explode * .62, .47);
+      if (view === 'front') bodyControls.target.set(.94, bodyControls.target.y, -.15);
       bodyControls.minDistance = 3;
       bodyControls.maxDistance = 106;
-      let range = distance / narrow;
+      let range = distance * (1 + .19 * amount);
       if (webb && state.isolate && state.part) {
         const sphere = webb.focusBounds(state.part, state.layer, state.explode).getBoundingSphere(new T.Sphere());
         bodyControls.target.copy(sphere.center);
-        range = Math.max(4.2, sphere.radius * 3.55 / narrow);
+        range = Math.max(4.2, sphere.radius * 3.55);
       }
       perspective.position.copy(vec(framing).normalize().multiplyScalar(range).add(bodyControls.target));
     }
@@ -744,7 +730,7 @@ export async function createView(
     const before = amount;
     amount += (state.explode - amount) * step;
     if (Math.abs(amount - state.explode) < .001) amount = state.explode;
-    if (width < height && !state.isolate && amount !== before) {
+    if (!state.isolate && amount !== before) {
       const factor = (1 + .19 * amount) / (1 + .19 * before);
       perspective.position.sub(bodyControls.target).multiplyScalar(factor).add(bodyControls.target);
     }

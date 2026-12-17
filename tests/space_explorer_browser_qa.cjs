@@ -41,7 +41,7 @@ const smoke = process.env.SMOKE === '1';
     };
     const choices = await page.locator('select[data-nav-group] option[value]:not([value=""])').evaluateAll(nodes => nodes.map(n => ({group:n.closest('select').dataset.navGroup, id:n.value})));
     assert.equal(choices.length, 45);
-    const sample = new Set(['body-jupiter', 'moons-europa', 'earth-globe', 'kuiper-all', 'lagrange', 'hubble', 'webb', 'nearby-alpha']);
+    const sample = new Set(['body-sun', 'body-mars', 'body-jupiter', 'body-saturn', 'body-uranus', 'moons-europa', 'earth-globe', 'kuiper-all', 'lagrange', 'hubble', 'webb', 'nearby-alpha']);
     for (const {group, id} of choices.filter(item => !smoke || sample.has(item.id))) {
       await select(group, id);
       assert(await card.isVisible(), id);
@@ -100,8 +100,18 @@ const smoke = process.env.SMOKE === '1';
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(artifacts, 'fullscreen-webb.png')});
     await page.locator('#close-fullscreen-panel').click();
+    await select('planets', 'body-mars');
+    const marker = page.locator('[data-solar-marker="mars"][data-resolved]');
+    await marker.waitFor({state:'visible'});
+    assert(await marker.evaluate(el => {
+      const stage = el.closest('.stage').getBoundingClientRect();
+      const y = parseFloat(el.style.getPropertyValue('--marker-y'));
+      const radius = parseFloat(el.style.getPropertyValue('--leader-inset'));
+      return radius > 100 && stage.top + y - radius > document.querySelector('#global-toolbar').getBoundingClientRect().bottom
+        && y + radius < stage.height - 60 && getComputedStyle(el, '::before').display === 'none';
+    }), 'the planet should clear fullscreen controls and have no marker at its center');
     await page.locator('#fullscreen').click();
-    console.log('PASS native fullscreen knowledge and decomposition controls');
+    console.log('PASS native fullscreen knowledge, decomposition controls and unobstructed close-ups');
 
     await page.setViewportSize({width:360, height:844});
     await select('moons', 'moons-europa');

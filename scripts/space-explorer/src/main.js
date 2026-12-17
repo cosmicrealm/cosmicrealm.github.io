@@ -405,8 +405,8 @@ ${contextKnowledgeStyles}</style>
           <div><dt>月球直径</dt><dd>3,475<small>km</small></dd></div>
         </dl>
         <div class="field light-field">
-          <label for="longitude">太阳直射经度 <output id="longitude-output" for="longitude">100° E</output></label>
-          <input id="longitude" type="range" min="-180" max="180" value="100">
+          <label for="longitude">太阳直射经度 <output id="longitude-output" for="longitude">73° E</output></label>
+          <input id="longitude" type="range" min="-180" max="180" value="73">
         </div>
         <label class="toggle"><input id="clouds" type="checkbox" checked>显示云层</label>
         <label class="toggle"><input id="grid" type="checkbox">显示经纬网</label>
@@ -592,7 +592,7 @@ ${contextKnowledgeStyles}</style>
     <a href="https://svs.gsfc.nasa.gov/30003" target="_blank" rel="noopener noreferrer">夜间灯光 · NASA SVS</a>
     <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener noreferrer">月面和测高 · NASA LRO</a>
     <a href="${spaceBackdropSource}" target="_blank" rel="noopener noreferrer">银河背景 · ${spaceBackdropCredit}</a>
-    <a href="${spaceBackdropLicense}" target="_blank" rel="noopener noreferrer">背景许可 · CC BY 4.0（已缩放）</a>
+    <a href="${spaceBackdropLicense}" target="_blank" rel="noopener noreferrer">背景许可 · CC BY 4.0（缩放、调色和全景投影）</a>
     <a href="${solarSystemSource}" target="_blank" rel="noopener noreferrer">行星参数</a>
     <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" target="_blank" rel="noopener noreferrer">平均半径与公转周期 · JPL</a>
     <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener noreferrer">轨道半长轴 · JPL</a>
@@ -688,7 +688,7 @@ const state = {
   lessonSpeed: earthLaunchPreset('circular'), lessonProgress: 0, lessonPlaying: false, lessonPreset: 'circular',
   bodyView: 'front', light: 'studio', explode: 0, part: '', isolate: false, layer: 'all',
   hubbleView: 'overall', hubbleLight: 'studio', hubbleExplode: 0, hubblePart: '', hubbleIsolate: false,
-  solarLon: 100, clouds: true, grid: false, markers: true,
+  solarLon: 73, clouds: true, grid: false, markers: true,
   moonView: 'near', moonSunLon: -63, moonRelief: true,
   observer: 'moon', target: 'earth', observationFov: 'fit',
 };
@@ -1025,10 +1025,12 @@ function navigateTo(id, remember = true) {
   }
   if (!customClocks.has(clock) && useClock()) {
     const neighborhoodPlanet = state.crop === 'neighborhood' && state.neighborhoodTarget === 'proxima-b';
-    const planetDetail = state.mode === 'orbit' && state.crop === 'solar' && ['jupiter', 'saturn', 'uranus', 'neptune'].includes(state.solarPlanet);
+    const solarDetail = state.mode === 'orbit' && state.crop === 'solar';
+    const planetDetail = solarDetail && ['mars', 'jupiter', 'saturn', 'uranus', 'neptune'].includes(state.solarPlanet);
     const saturnMoon = ['saturn', 'titan'].includes(state.giantMoonTarget);
     const giantDetail = state.mode === 'orbit' && state.crop === 'giant-moons';
-    const slowOrbit = state.crop === 'moon' || giantDetail && saturnMoon || neighborhoodPlanet;
+    const slowOrbit = state.crop === 'moon' || giantDetail && saturnMoon || neighborhoodPlanet
+      || solarDetail && state.solarPlanet === 'sun';
     setClockRange(state.mode === 'observe' && OBSERVATION_TARGETS[state.target]?.group ? 'month' : state.mode === 'kuiper' ? (state.kuiperTarget === 'all' ? 'century' : state.kuiperTarget === 'pluto' ? 'month' : 'day') : state.mode === 'orbit' && state.crop === 'hubble' ? 'hour' :
       planetDetail || giantDetail && !saturnMoon ? 'day' : state.mode === 'orbit' && slowOrbit ? 'month' : 'year');
   }

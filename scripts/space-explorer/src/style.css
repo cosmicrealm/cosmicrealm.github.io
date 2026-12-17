@@ -380,21 +380,14 @@ html.expanded-canvas, html.expanded-canvas body { overflow: hidden; }
 .scene-source { margin-right: 12px; }
 #ecliptic-controls .note, #solar-weather-controls .note, #giant-moon-controls .note { margin-bottom: 7px; }
 .stage[data-focus='solar-escape'] .backdrop-credit { max-width: 100%; }
-[data-solar-marker^='overview-'] { --marker-color: #d2e9fb; border-color: #7fb3dc93; box-shadow: 0 0 8px #244461; }
-[data-solar-marker^='overview-']::after {
-  content: '';
-  position: absolute;
-  left: calc(0px - var(--offset-x));
-  top: calc(0px - var(--offset-y));
-  width: hypot(var(--offset-x), calc(var(--offset-y) + 8px));
-  height: 1px;
-  transform: rotate(atan2(calc(var(--offset-y) + 8px), var(--offset-x)));
-  transform-origin: left center;
-  pointer-events: none;
-  background: currentColor;
-  opacity: .40;
-  z-index: -1;
+.solar-marker {
+  background: linear-gradient(120deg, #0a1525ce, #08112080);
+  border-color: #91b7de29;
+  text-shadow: 0 1px 3px #020711, 0 0 5px #020711;
 }
+.solar-marker .marker-name { color:color-mix(in srgb, var(--marker-color) 75%, white); }
+[data-solar-marker^='overview-'] { border-color: #7fb3dc64; }
+.position-marker[data-resolved]::before { display:none; }
 .stage[data-scene='parts'] .star-sparks, .stage[data-scene='hubble'] .star-sparks { opacity: .35; }
 @media (max-width: 720px) {
   .escape-transport { left: 12px; right: 12px; bottom: 68px; width: auto; }
@@ -676,7 +669,7 @@ html.expanded-canvas, html.expanded-canvas body { overflow: hidden; }
 .position-marker::after {
   content:''; position:absolute; top:calc(-1 * var(--offset-y)); left:calc(-1 * var(--offset-x));
   height:1px; width:var(--leader-length, 0); background:currentColor;
-  transform:rotate(var(--leader-angle, 0rad)); transform-origin:left center;
+  transform:rotate(var(--leader-angle, 0rad)) translateX(var(--leader-inset, 0)); transform-origin:left center;
   opacity:.57; pointer-events:none;
 }
 .position-marker:is(:hover,:focus-visible)::after { opacity:1; height:2px; }

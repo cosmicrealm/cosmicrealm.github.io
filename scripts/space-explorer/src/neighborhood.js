@@ -1,3 +1,5 @@
+import {frameHeight} from './camera-frame.js';
+import {addCelestialSky} from './celestial-sky.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {rng} from '../vendor/teardown/util.js';
@@ -387,6 +389,7 @@ function formatScale(units) {
 
 export function createNeighborhood(renderer, canvas, onTarget) {
   const scene = new T.Scene();
+  addCelestialSky(scene);
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .00001, 35);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = true;
@@ -528,7 +531,8 @@ export function createNeighborhood(renderer, canvas, onTarget) {
     lastHeight = height;
     const aspect = width / height;
     const verticalFactor = lastTarget === 'all' ? .58 : lastTarget === 'alpha' && lastWindow === 'outer' ? .73 : .89;
-    const x = Math.max(span, span * verticalFactor * aspect);
+    const safeHeight = frameHeight(camera, canvas, width, height);
+    const x = Math.max(span, span * verticalFactor * width / safeHeight);
     camera.left = -x / 2;
     camera.right = x / 2;
     camera.top = x / aspect / 2;

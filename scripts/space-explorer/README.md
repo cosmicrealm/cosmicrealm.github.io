@@ -47,9 +47,15 @@ npm run test:space-explorer
 
 测试会检查公开入口、科普卡片、两台望远镜拆解与深场图、太阳实拍视频、桌面与手机全屏，以及联网失败后的手工定位、天空快照和同步回退。测试不会向 IP 定位服务发送访问者位置查询。可用 `CHROME_PATH` 指定已有浏览器；`SITE_URL` 可指向待验收站点，`SMOKE=1` 只运行公网关键路径。截图保存在仓库忽略的 `tmp/space-explorer-qa/`。
 
+## 三维画面
+
+- 银河使用 [ESO / S. Brunier 全景图](https://www.eso.org/public/images/eso0932a/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，缩放、转码和调色）。星点和银河随镜头旋转，星芒、闪烁和行星光晕为教学效果。当地天空和真实影像保留各自的显示逻辑。
+- 水星、金星云层、火星、土星、天王星和海王星底图来自 [Solar System Scope](https://www.solarsystemscope.com/textures/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，土星图已缩放，渲染时调整对比度与色彩）。木星沿用 [NASA / JPL / SSI 的卡西尼号拼图](https://science.nasa.gov/photojournal/cassinis-best-maps-of-jupiter-cylindrical-map/)，大红斑增色。天王星采用 [NASA 内环半径](https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html)，为方便辨认放宽了线条。
+- 太阳表面、日冕和日珥由程序绘制，随模拟时间变化。光照和云影采用近似计算。轨道亮段表示运行方向，演示模式用光晕标出小天体。推进镜头可以用拖动或缩放中断，系统开启减少动态效果时直接到达目标。
+
 ## 首屏与按需加载
 
-首屏只读取四张低分辨率地月预览图（合计约 70 KB）和银河背景。高清地球、月球表面与高程贴图在相关近景中升级；韦伯与哈勃模型仅在进入对应拆解场景时下载。预览请求最多等待 2.5 秒，连接卡住时先显示简化地球，图片到达后继续升级；迟到的预览不会覆盖已加载的高清地图。模型请求会复用，加载时可以继续切换场景；失败或超时后提供重试，拆解滑块的当前值会保留。观测图和行星卫星贴图也不占用首屏请求队列。行星卫星贴图到达前先显示带光照的基础颜色，避免慢网络下出现黑球。
+首屏只读取四张低分辨率地月预览图（合计约 70 KB）和银河背景。高清地球、月球表面与高程贴图在相关近景中升级；韦伯与哈勃模型仅在进入对应拆解场景时下载。预览请求最多等待 2.5 秒，连接卡住时先显示简化地球，图片到达后继续升级；迟到的预览不会覆盖已加载的高清地图。模型请求会复用，加载时可以继续切换场景；失败或超时后提供重试，拆解滑块的当前值会保留。观测图和行星卫星贴图也不占用首屏请求队列。打开行星近景时按需加载对应底图。行星、卫星系统与模拟观测共用纹理，图片到达前先显示程序纹理或带光照的基础色。
 
 在 390 × 844 视口、100 ms 延迟、约 3 Mbps 下载限速、关闭缓存的本地浏览器对比中，首屏请求的媒体从约 10.16 MB 降到 0.30 MB，画布就绪从约 35 秒降到 8 秒。此为同机受控对比，不代表所有手机网络的实际耗时；本地服务器未压缩 JavaScript。
 
@@ -61,7 +67,7 @@ npm run test:space-explorer
 
 - 应用地址：<https://cosmicrealm-space-explorer.pages.dev/projects/space-explorer/>
 - 原有地址：<https://cosmicrealm.github.io/projects/space-explorer/>
-- 不使用 Pages Functions，不依赖有声书的 R2 bucket。资源总量约 16 MB，单文件均低于 Pages 的 25 MiB 限制。
+- 不使用 Pages Functions，不依赖有声书的 R2 bucket。资源总量约 18.5 MB，单文件均低于 Pages 的 25 MiB 限制。
 - `prepare-cloudflare.mjs` 仅复制清单校验通过的公开应用文件及分享图到 `tmp/space-explorer-cloudflare/`，不会上传源码、密钥或其他项目。
 - 带哈希的静态资产设置一年缓存；HTML 每次重新验证。保留 staging 中的旧哈希文件，避免缓存页面在更新期间找不到旧文件。不要把 staging 用来存放其他文件。
 - 太阳视频在 Cloudflare 地址下重定向至原有 GitHub 资源：Pages 当前不支持视频 Range 请求，GitHub 实测返回 206，避免影响 iPhone/Safari 播放和拖动。
